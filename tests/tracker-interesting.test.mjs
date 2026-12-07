@@ -100,3 +100,25 @@ test('view: ★ toggle and «interesting only» filter are wired', () => {
   assert.match(src, /if \(interestingOnly\.checked && !isInteresting\(r\)\) continue;/, 'filter drops unmarked rows');
   assert.match(src, /interestingLabel, filterText/, 'the filter sits in the toolbar');
 });
+
+test('the mark cap: a new row past MAX_INTERESTING → 400, an existing one still saves', async () => {
+  const { MAX_INTERESTING } = await import('../server/lib/routes/tracker-interesting.mjs');
+  const nums = Array.from({ length: MAX_INTERESTING }, (_, i) => i + 1);
+  writeFileSync(marksPath, JSON.stringify({ nums }));
+  const over = await mark({ row: MAX_INTERESTING + 1, interesting: true });
+  assert.equal(over.status, 400);
+  assert.match((await over.json()).error, /at most/);
+  const again = await mark({ row: 1, interesting: true });
+  assert.equal(again.status, 200);
+});
+
+test('a failed save → 500 with an error, not a hung request', async () => {
+  mkdirSync(marksPath); // a directory where the file should be: the atomic rename fails
+  try {
+    const r = await mark({ row: 1, interesting: true });
+    assert.equal(r.status, 500);
+    assert.ok((await r.json()).error);
+  } finally {
+    rmSync(marksPath, { recursive: true, force: true });
+  }
+});
