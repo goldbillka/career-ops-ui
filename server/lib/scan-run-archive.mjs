@@ -69,9 +69,9 @@ export function startScanRun(source, dryRun) {
         lastProgress = bucket;
       }
       if (run.events.length >= MAX_EVENTS) {
-        if (type !== 'done' && type !== 'error') return;
-        const victim = run.events.findLastIndex((e) => e.type !== 'done' && e.type !== 'error');
-        run.events.splice(victim >= 0 ? victim : 0, 1); // preserve earlier phase results
+        if (type !== 'start' && type !== 'done' && type !== 'error') return;
+        const victim = run.events.findIndex((e) => e.type === 'progress' || e.type === 'start');
+        run.events.splice(victim >= 0 ? victim : 0, 1); // preserve phase boundaries/results
       }
       run.events.push(event);
       try { save(file, run); } catch { /* archive failure is non-fatal */ }

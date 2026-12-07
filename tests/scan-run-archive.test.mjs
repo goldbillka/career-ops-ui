@@ -107,6 +107,7 @@ test('both phase terminal counts survive a full archive', () => {
   run.finish('done');
   const events = readScanRuns()[0].events;
   assert.equal(events.length, MAX_EVENTS);
+  assert.ok(events.some((e) => e.type === 'start' && e.script === 'ru-scanner'));
   assert.deepEqual(events.filter((e) => e.type === 'done').map((e) => e.raw), [3, 5]);
 });
 
@@ -137,13 +138,16 @@ test('a backward clock jump does not evict the new run', () => {
 
 test('an extreme future timestamp cannot make new runs invisible or unbounded', () => {
   const dir = join(root, 'data', 'scan-runs');
+  for (let n = 0; n < MAX_RUNS; n++) startScanRun('ats', true).finish('done');
   const name = '9999999999999-00000000-0000-4000-8000-000000000000.json';
   writeFileSync(join(dir, name), JSON.stringify({ status: 'done', events: [] }));
+  const oldIds = new Set(readScanRuns().map((r) => r.id));
   try {
     const run = startScanRun('ats', true);
     run.finish('done');
-    assert.equal(readdirSync(dir).length, MAX_RUNS);
+    assert.equal(readdirSync(dir).filter((f) => f.endsWith('.json')).length, MAX_RUNS);
     assert.equal(readScanRuns().length, MAX_RUNS);
+    assert.ok(readScanRuns().some((r) => !oldIds.has(r.id)));
   } finally { rmSync(join(dir, name), { force: true }); }
 });
 
