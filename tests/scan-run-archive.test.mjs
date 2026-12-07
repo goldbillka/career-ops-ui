@@ -1,0 +1,104 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync, rmSync, renameSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const root = mkdtempSync(join(tmpdir(), 'scan-archive-'));
+process.env.CAREER_OPS_ROOT = root;
+const { startScanRun, readScanRuns, MAX_RUNS, MAX_EVENTS } = await import('../server/lib/scan-run-archive.mjs');
+const { createApp } = await import('../server/index.mjs');
+const { __scanRunners } = await import('../server/lib/routes/scan.mjs');
+let server, base, realEn;
+before(async () => {
+  realEn = __scanRunners.en;
+  server = createApp().listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(async () => {
+  __scanRunners.en = realEn;
+  server.closeAllConnections?.();
+  await new Promise((resolve) => server.close(resolve));
+  rmSync(root, { recursive: true, force: true });
+  delete process.env.CAREER_OPS_ROOT;
+});
+
+test('SSE run survives API reload and module restart; raw log, error, query and company secrets never reach disk or archive', async () => {
+  const secret = 'secret-NEVER-ARCHIVE';
+  __scanRunners.en = async ({ onLog, onProgress }) => {
+    onLog('stderr', `authorization: Bearer ${secret} https://site.invalid/?token=${secret}`);
+    onProgress(1, 2);
+    return { counts: { raw: 3, fresh: 1 }, errors: [] };
+  };
+  const stream = await fetch(`${base}/api/stream/scan?source=ats&dryRun=1&company=${secret}`);
+  assert.equal(stream.status, 200);
+  assert.match(await stream.text(), /event: done/);
+  const response = await fetch(`${base}/api/scan/runs`);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const { runs } = await response.json();
+  assert.equal(runs[0].status, 'done');
+  assert.equal(runs[0].dryRun, true);
+  assert.equal(runs[0].events.at(-1).fresh, 1);
+  assert.ok(runs[0].events.some((e) => e.type === 'progress'));
+  const files = readdirSync(join(root, 'data', 'scan-runs'));
+  assert.equal(files.length, 1);
+  assert.equal(readFileSync(join(root, 'data', 'scan-runs', files[0]), 'utf8').includes(secret), false);
+  assert.equal(JSON.stringify(runs).includes(secret), false);
+  const restarted = await import('../server/lib/scan-run-archive.mjs?restart=' + Date.now());
+  assert.deepEqual(restarted.readScanRuns()[0].events, runs[0].events);
+});
+
+test('interrupted after restart, explicit stop, and failures retain safe terminal state', async () => {
+  const run = startScanRun('regional', false);
+  run.record('start', { script: 'ru-scanner', companyName: 'secret' });
+  assert.equal(readScanRuns()[0].status, 'running');
+  const restarted = await import('../server/lib/scan-run-archive.mjs?interrupted=' + Date.now());
+  assert.equal(restarted.readScanRuns()[0].status, 'interrupted');
+  run.finish('stopped');
+  assert.equal(readScanRuns()[0].status, 'stopped');
+  __scanRunners.en = async () => { throw new Error('password=hidden'); };
+  const stream = await fetch(`${base}/api/stream/scan?source=ats`);
+  assert.match(await stream.text(), /event: error/);
+  assert.equal(readScanRuns()[0].status, 'failed');
+  assert.equal(JSON.stringify(readScanRuns()).includes('hidden'), false);
+});
+
+test('retains at most 20 runs and 128 events, sanitizes corrupt/forged disk fields', () => {
+  for (let i = 0; i < MAX_RUNS + 3; i++) {
+    const run = startScanRun('ats', false);
+    for (let n = 0; n < MAX_EVENTS + 10; n++) run.record('start', { script: 'en-scanner', token: 'secret' });
+    run.record('done', { counts: { raw: 4, fresh: 2 }, errors: 0 });
+    run.finish('done');
+  }
+  assert.equal(readdirSync(join(root, 'data', 'scan-runs')).length, MAX_RUNS);
+  const runs = readScanRuns();
+  assert.equal(runs.length, MAX_RUNS);
+  assert.ok(runs.every((r) => r.events.length <= MAX_EVENTS && r.events.at(-1).type === 'done'));
+  const file = readdirSync(join(root, 'data', 'scan-runs'))[0];
+  const path = join(root, 'data', 'scan-runs', file);
+  const poisoned = JSON.parse(readFileSync(path, 'utf8'));
+  poisoned.events.push({ type: 'log', line: 'secret' });
+  poisoned.events[0].secret = 'secret';
+  poisoned.source = 'secret';
+  writeFileSync(path, JSON.stringify(poisoned));
+  assert.equal(JSON.stringify(readScanRuns()).includes('secret'), false);
+});
+
+test('archive write failure is fail-open for the scan and read returns no records', () => {
+  const dir = join(root, 'data', 'scan-runs');
+  const saved = join(root, 'data', 'saved-scan-runs');
+  renameSync(dir, saved);
+  try {
+    writeFileSync(dir, 'not-a-directory');
+    const run = startScanRun('ats', false);
+    assert.doesNotThrow(() => {
+      run.record('log', { line: 'secret' });
+      run.finish('done');
+    });
+    assert.deepEqual(readScanRuns(), []);
+  } finally {
+    rmSync(dir, { force: true });
+    renameSync(saved, dir);
+  }
+});

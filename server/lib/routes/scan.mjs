@@ -25,6 +25,7 @@ import { PATHS } from '../paths.mjs';
 import { statSync } from 'node:fs';
 import { detectRepostsFromFile, DEFAULT_WINDOW_DAYS } from '../detect-reposts.mjs';
 import { annotateSnapshotFit, loadProfileTargetRoles } from '../title-fit.mjs';
+import { readScanRuns, startScanRun } from '../scan-run-archive.mjs';
 
 /**
  * Open an SSE response with the standard headers used across this repo.
@@ -158,9 +159,9 @@ export function registerScanRoutes(app) {
   // below stay for backwards compat.
   app.get('/api/stream/scan', async (req, res) => {
     const source = String(req.query.source || 'both').toLowerCase();
-    const send = openSse(res);
+    const sseSend = openSse(res);
     if (activeScan) {
-      send('error', {
+      sseSend('error', {
         code: 'SCAN_BUSY',
         message: `a scan is already running (started ${activeScan.startedAt}); wait for it to finish`,
         startedAt: activeScan.startedAt,
@@ -168,6 +169,14 @@ export function registerScanRoutes(app) {
       return res.end();
     }
     activeScan = { startedAt: new Date().toISOString(), source };
+    const archive = startScanRun(source, req.query.dryRun === '1');
+    let outcome = 'interrupted';
+    const send = (event, data) => {
+      archive.record(event, data);
+      sseSend(event, data);
+      if (event === 'error') outcome = 'failed';
+      if (event === 'done' && data.final !== false) outcome = 'done';
+    };
     const ctrl = new AbortController();
     res.on('close', () => ctrl.abort());
     const signal = ctrl.signal;
@@ -189,9 +198,15 @@ export function registerScanRoutes(app) {
       send('error', { message: `unknown source "${source}" (expected: ats | regional | both)` });
     }
     } finally {
+      archive.finish(signal.aborted ? 'stopped' : outcome);
       activeScan = null;
     }
     if (!res.writableEnded) res.end();
+  });
+
+  app.get('/api/scan/runs', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ runs: readScanRuns() });
   });
 
   // v1.18.0 — legacy /api/stream/scan-{en,ru} aliases removed. Any

@@ -50,6 +50,7 @@ export const PATHS = {
   scanHistory: path('data', 'scan-history.tsv'),
   followUps: path('data', 'follow-ups.md'),
   activityLog: path('data', 'activity.jsonl'),
+  scanRunsDir: path('data', 'scan-runs'),
   roleStats: path('data', 'role-stats.jsonl'),
   llmUsage: path('data', 'llm-usage.jsonl'),
   reportsDir: path('reports'),

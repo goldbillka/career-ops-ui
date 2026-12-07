@@ -74,6 +74,37 @@ Router.register('activity', async () => {
   const loadError = c('div', { role: 'alert', className: 'empty' });
   loadError.hidden = true;
 
+  // The scan archive is separate from the action feed. Render only text nodes
+  // from the server's allowlisted event projection (never HTML from a log).
+  const scanRunsEl = c('div', { id: 'scan-runs', className: 'card mb-3' });
+  async function loadScanRuns() {
+    try {
+      const { runs } = await API.get('/api/scan/runs');
+      const entries = (Array.isArray(runs) ? runs : []).map((run) => {
+        const lines = (run.events || []).map((evt) => {
+          if (evt.type === 'start') return `▶ ${evt.script}`;
+          if (evt.type === 'progress') return `${t('scan.progress', 'Scanning…')} ${evt.done}/${evt.total}`;
+          if (evt.type === 'done') return `✓ ${t('scan.statusDone', 'Scan complete')} · raw=${evt.raw} · NEW=${evt.fresh} · errors=${evt.errors}`;
+          if (evt.type === 'error') return `✗ ${t('scan.statusFailed', 'Scan failed')}`;
+          return '';
+        }).filter(Boolean);
+        const time = new Date(run.startedAt);
+        const date = isNaN(time) ? '' : time.toLocaleString();
+        return c('details', { className: 'mb-3' }, [
+          c('summary', null, `${date} · ${run.source} · ${run.status}` + (run.dryRun ? ' · dry run' : '')),
+          c('pre', { className: 'console', tabindex: '0' }, lines.join('\n')),
+        ]);
+      });
+      scanRunsEl.replaceChildren(
+        c('h2', { className: 'section-title' }, t('activity.filter.scan', 'Scan') + ' · ' + t('scan.consoleLabel', 'Scan output log')),
+        entries.length ? c('div', null, entries) : c('p', { className: 'muted' }, t('common.empty', 'No results')),
+      );
+    } catch {
+      scanRunsEl.replaceChildren(c('div', { role: 'alert' },
+        t('common.error', 'Error') + ' · ' + t('scan.consoleLabel', 'Scan output log')));
+    }
+  }
+
   function renderRow(evt) {
     const ts = new Date(evt.ts);
     const time = isNaN(ts) ? evt.ts : ts.toLocaleString();
@@ -183,7 +214,7 @@ Router.register('activity', async () => {
     )
   );
 
-  await load();
+  await Promise.all([load(), loadScanRuns()]);
 
   return c('div', null, [
     c('header', { className: 'page-header' }, [
@@ -192,10 +223,11 @@ Router.register('activity', async () => {
         c('p', { className: 'page-subtitle' }, t('activity.subtitle')),
       ]),
       c('div', { className: 'flex gap-3' }, [
-        c('button', { className: 'btn btn-ghost', onClick: (e) => UI.withSpinner(e.currentTarget, load) }, t('activity.refresh')),
+        c('button', { className: 'btn btn-ghost', onClick: (e) => UI.withSpinner(e.currentTarget, async () => { await Promise.all([load(), loadScanRuns()]); }) }, t('activity.refresh')),
       ]),
     ]),
 
+    scanRunsEl,
     c('div', { className: 'card mb-3' }, [filterRow]),
     loadError,
     empty,
