@@ -122,6 +122,20 @@ test('progress sampling restarts for the regional phase and unknown totals', () 
   assert.deepEqual(readScanRuns()[0].events.filter((e) => e.type === 'progress').map((e) => e.done), [1, 11, 1]);
 });
 
+test('progress flood preserves both phase starts and both terminal counts', () => {
+  const run = startScanRun('both', true);
+  run.record('start', { script: 'en-scanner' });
+  for (let n = 0; n < MAX_EVENTS; n++) run.record('progress', { done: n * 10, total: 0 });
+  run.record('done', { counts: { raw: 3 }, final: false });
+  run.record('start', { script: 'ru-scanner' });
+  run.record('done', { counts: { raw: 5 }, final: true });
+  run.finish('done');
+  const events = readScanRuns()[0].events;
+  assert.equal(events.length, MAX_EVENTS);
+  assert.deepEqual(events.filter((e) => e.type === 'start').map((e) => e.script), ['en-scanner', 'ru-scanner']);
+  assert.deepEqual(events.filter((e) => e.type === 'done').map((e) => e.raw), [3, 5]);
+});
+
 test('a backward clock jump does not evict the new run', () => {
   const now = Date.now;
   for (let n = 0; n < MAX_RUNS; n++) startScanRun('ats', true).finish('done');
