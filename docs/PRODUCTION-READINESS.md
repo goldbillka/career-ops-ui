@@ -56,7 +56,7 @@ The UI has no concept of users. All state is shared. The `/api/config` endpoint 
 - `data/scan-history.tsv` grows on every fresh scan finding. No rotation.
 - `output/web-jd-*.txt`, `web-deep-*.txt`, `gemini-smoke-*.txt` — temp files for the Gemini path, never cleaned up.
 
-Scan SSE summaries now live in `data/scan-runs/`: at most 20 files and 128 structured events per file, with progress sampled by tenth. Raw scanner text, request URLs, company names and error messages are never archived; only allowlisted script names, counts and generic failure markers are stored. Writes are atomic and best-effort: if the data directory is unavailable, the live scan continues and the archive is empty/incomplete. A server restart displays an unfinished run as interrupted. The existing activity/scan-history/output retention concerns above are separate and remain open.
+Scan SSE summaries now live in `data/scan-runs/`: at most 20 files and 128 structured events per file, with progress sampled by tenth. Raw scanner text, request URLs, company names and error messages are never archived; only allowlisted script names, counts and generic failure markers are stored. Writes are atomic and best-effort: if the data directory is unavailable, the live scan continues and the archive is empty/incomplete. A server restart displays an unfinished run as interrupted; a client disconnect (Stop, navigation or network loss) appears as stopped because the server cannot distinguish its cause. The existing activity/scan-history/output retention concerns above are separate and remain open.
 
 ### 4. High-concurrency LLM calls
 

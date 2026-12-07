@@ -168,6 +168,10 @@ export function registerScanRoutes(app) {
       });
       return res.end();
     }
+    if (!['ats', 'regional', 'both'].includes(source)) {
+      sseSend('error', { message: `unknown source "${source}" (expected: ats | regional | both)` });
+      return res.end(); // invalid requests must not evict real archived runs
+    }
     activeScan = { startedAt: new Date().toISOString(), source };
     const archive = startScanRun(source, req.query.dryRun === '1');
     let outcome = 'interrupted';
@@ -175,7 +179,7 @@ export function registerScanRoutes(app) {
       archive.record(event, data);
       sseSend(event, data);
       if (event === 'error') outcome = 'failed';
-      if (event === 'done' && data.final !== false) outcome = 'done';
+      if (event === 'done' && data?.final !== false) outcome = 'done';
     };
     const ctrl = new AbortController();
     res.on('close', () => ctrl.abort());
@@ -194,8 +198,6 @@ export function registerScanRoutes(app) {
       if (a.ok && !signal.aborted && !res.destroyed && !res.writableEnded) {
         await driveOne({ send, runner: __scanRunners.ru, label: 'ru-scanner', query: req.query, signal, final: true });
       }
-    } else {
-      send('error', { message: `unknown source "${source}" (expected: ats | regional | both)` });
     }
     } finally {
       archive.finish(signal.aborted ? 'stopped' : outcome);

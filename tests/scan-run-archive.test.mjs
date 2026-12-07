@@ -64,6 +64,15 @@ test('interrupted after restart, explicit stop, and failures retain safe termina
   assert.equal(JSON.stringify(readScanRuns()).includes('hidden'), false);
 });
 
+test('invalid source is rejected without rotating the archive', async () => {
+  const before = readScanRuns().map((r) => r.id);
+  for (let i = 0; i < MAX_RUNS + 1; i++) {
+    const response = await fetch(`${base}/api/stream/scan?source=invalid`);
+    assert.match(await response.text(), /unknown source/);
+  }
+  assert.deepEqual(readScanRuns().map((r) => r.id), before);
+});
+
 test('retains at most 20 runs and 128 events, sanitizes corrupt/forged disk fields', () => {
   for (let i = 0; i < MAX_RUNS + 3; i++) {
     const run = startScanRun('ats', false);

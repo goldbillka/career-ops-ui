@@ -22,7 +22,7 @@ function safeEvent(type, data) {
     type, raw: number(data?.counts?.raw ?? data?.raw), fresh: number(data?.counts?.fresh ?? data?.fresh),
     errors: number(data?.errors), final: data?.final !== false,
   };
-  if (type === 'error') return { type, message: data?.code === 'SCAN_BUSY' ? 'Scan busy' : 'Scan failed' };
+  if (type === 'error') return { type }; // never copy arbitrary error text
   return null; // log lines can contain arbitrary secrets
 }
 
