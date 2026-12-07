@@ -542,6 +542,7 @@ window.__I18N_DICT_ES = {
   'scan.statusDone': "Escaneo completado",
   'scan.statusFailed': "Escaneo fallido",
   'scan.statusStopped': "Escaneo detenido",
+  'scan.archiveInterrupted': "Escaneo interrumpido",
   'scan.errBannerTitle': "Escaneo fallido",
   'scan.errRetry': "Reintentar escaneo",
   'scan.runAll': "Buscando en todas las fuentes…",

@@ -542,6 +542,7 @@ window.__I18N_DICT_PT_BR = {
   'scan.statusDone': "Varredura concluída",
   'scan.statusFailed': "Falha na varredura",
   'scan.statusStopped': "Varredura parada",
+  'scan.archiveInterrupted': "Varredura interrompida",
   'scan.errBannerTitle': "Falha na varredura",
   'scan.errRetry': "Tentar varredura novamente",
   'scan.runAll': "Buscando em todas as fontes…",

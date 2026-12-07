@@ -542,6 +542,7 @@ window.__I18N_DICT_TR = {
   'scan.statusDone': "Tarama tamamlandı",
   'scan.statusFailed': "Tarama başarısız oldu",
   'scan.statusStopped': "Tarama durduruldu",
+  'scan.archiveInterrupted': "Tarama kesintiye uğradı",
   'scan.errBannerTitle': "Tarama başarısız oldu",
   'scan.errRetry': "Taramayı yeniden dene",
   'scan.runAll': "Tüm kaynaklar taranıyor…",

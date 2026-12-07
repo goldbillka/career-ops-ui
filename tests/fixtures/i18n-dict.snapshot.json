@@ -10519,6 +10519,26 @@
     "ta": "ஸ்கேன் நிறுத்தப்பட்டது",
     "vi": "Đã dừng quét"
   },
+  "scan.archiveInterrupted": {
+    "en": "Scan interrupted",
+    "es": "Escaneo interrumpido",
+    "pt-BR": "Varredura interrompida",
+    "ko": "스캔이 중단됨",
+    "ja": "スキャンが中断されました",
+    "ru": "Сканирование прервано",
+    "zh-CN": "扫描已中断",
+    "zh-TW": "掃描已中斷",
+    "fr": "Analyse interrompue",
+    "pl": "Skanowanie przerwane",
+    "da": "Scanning afbrudt",
+    "ar": "انقطع المسح",
+    "de": "Scan unterbrochen",
+    "it": "Scansione interrotta",
+    "tr": "Tarama kesintiye uğradı",
+    "hi": "स्कैन बाधित हुआ",
+    "ta": "ஸ்கேன் தடைபட்டது",
+    "vi": "Quét bị gián đoạn"
+  },
   "scan.errBannerTitle": {
     "en": "Scan failed",
     "es": "Escaneo fallido",

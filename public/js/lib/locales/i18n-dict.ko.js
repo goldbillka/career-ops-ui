@@ -542,6 +542,7 @@ window.__I18N_DICT_KO = {
   'scan.statusDone': "스캔 완료",
   'scan.statusFailed': "스캔 실패",
   'scan.statusStopped': "스캔 중지됨",
+  'scan.archiveInterrupted': "스캔이 중단됨",
   'scan.errBannerTitle': "스캔 실패",
   'scan.errRetry': "스캔 재시도",
   'scan.runAll': "모든 소스 검색 중…",

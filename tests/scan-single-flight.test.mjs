@@ -13,6 +13,7 @@ import { resolve } from 'node:path';
 let server;
 let baseUrl;
 let slot;
+let scanRunners;
 
 before(async () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'scan-single-flight-'));
@@ -26,6 +27,7 @@ before(async () => {
   process.env.CAREER_OPS_ROOT = dir;
   const { createApp } = await import('../server/index.mjs');
   ({ __scanSlot: slot } = await import('../server/lib/routes/scan.mjs'));
+  ({ __scanRunners: scanRunners } = await import('../server/lib/routes/scan.mjs'));
   const app = createApp();
   await new Promise((r) => { server = app.listen(0, '127.0.0.1', () => { baseUrl = `http://127.0.0.1:${server.address().port}`; r(); }); });
 });
@@ -70,8 +72,15 @@ test('the slot is free again after a scan finishes — the next scan runs', asyn
   assert.ok(again.some((e) => e.ev === 'done'), 'a second, sequential scan is allowed');
 });
 
-test('the slot is released even when the scan errors (unknown source)', async () => {
-  const evs = await events('/api/stream/scan?source=bogus');
-  assert.equal(evs[0].ev, 'error');
-  assert.equal(slot.active, null);
+test('the slot is released even when a scanner throws', async () => {
+  const original = scanRunners.en;
+  scanRunners.en = async () => { throw new Error('offline scanner failure'); };
+  try {
+    const evs = await events('/api/stream/scan?source=ats&dryRun=1');
+    assert.equal(evs[0].ev, 'start');
+    assert.equal(evs[1].ev, 'error');
+    assert.equal(slot.active, null);
+  } finally {
+    scanRunners.en = original;
+  }
 });

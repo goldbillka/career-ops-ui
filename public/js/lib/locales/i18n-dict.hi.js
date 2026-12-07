@@ -543,6 +543,7 @@ window.__I18N_DICT_HI = {
   'scan.statusDone': "स्कैन पूर्ण",
   'scan.statusFailed': "स्कैन विफल",
   'scan.statusStopped': "स्कैन रोका गया",
+  'scan.archiveInterrupted': "स्कैन बाधित हुआ",
   'scan.errBannerTitle': "स्कैन विफल",
   'scan.errRetry': "स्कैन फिर से करें",
   'scan.runAll': "सभी स्रोत स्कैन हो रहे हैं…",

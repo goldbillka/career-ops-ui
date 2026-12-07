@@ -542,6 +542,7 @@ window.__I18N_DICT_JA = {
   'scan.statusDone': "スキャン完了",
   'scan.statusFailed': "スキャン失敗",
   'scan.statusStopped': "スキャン停止",
+  'scan.archiveInterrupted': "スキャンが中断されました",
   'scan.errBannerTitle': "スキャン失敗",
   'scan.errRetry': "スキャンを再試行",
   'scan.runAll': "すべてのソースを検索中…",

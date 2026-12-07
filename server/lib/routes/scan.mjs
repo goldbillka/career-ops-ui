@@ -25,6 +25,7 @@ import { PATHS } from '../paths.mjs';
 import { statSync } from 'node:fs';
 import { detectRepostsFromFile, DEFAULT_WINDOW_DAYS } from '../detect-reposts.mjs';
 import { annotateSnapshotFit, loadProfileTargetRoles } from '../title-fit.mjs';
+import { readScanRuns, startScanRun } from '../scan-run-archive.mjs';
 
 /**
  * Open an SSE response with the standard headers used across this repo.
@@ -158,16 +159,28 @@ export function registerScanRoutes(app) {
   // below stay for backwards compat.
   app.get('/api/stream/scan', async (req, res) => {
     const source = String(req.query.source || 'both').toLowerCase();
-    const send = openSse(res);
+    const sseSend = openSse(res);
     if (activeScan) {
-      send('error', {
+      sseSend('error', {
         code: 'SCAN_BUSY',
         message: `a scan is already running (started ${activeScan.startedAt}); wait for it to finish`,
         startedAt: activeScan.startedAt,
       });
       return res.end();
     }
+    if (!['ats', 'regional', 'both'].includes(source)) {
+      sseSend('error', { message: `unknown source "${source}" (expected: ats | regional | both)` });
+      return res.end(); // invalid requests must not evict real archived runs
+    }
     activeScan = { startedAt: new Date().toISOString(), source };
+    const archive = startScanRun(source, req.query.dryRun === '1');
+    let outcome = 'interrupted';
+    const send = (event, data) => {
+      archive.record(event, data);
+      sseSend(event, data);
+      if (event === 'error') outcome = 'failed';
+      if (event === 'done' && data?.final !== false) outcome = 'done';
+    };
     const ctrl = new AbortController();
     res.on('close', () => ctrl.abort());
     const signal = ctrl.signal;
@@ -176,7 +189,7 @@ export function registerScanRoutes(app) {
       await driveOne({ send, runner: __scanRunners.en, label: 'en-scanner', query: req.query, signal });
     } else if (source === 'regional') {
       await driveOne({ send, runner: __scanRunners.ru, label: 'ru-scanner', query: req.query, signal });
-    } else if (source === 'both' || source === '') {
+    } else if (source === 'both') {
       // v1.29.2 — first phase's `done` carries `final: false` so the SSE
       // client keeps the EventSource open for the regional phase.
       const a = await driveOne({ send, runner: __scanRunners.en, label: 'en-scanner', query: req.query, signal, final: false });
@@ -185,13 +198,17 @@ export function registerScanRoutes(app) {
       if (a.ok && !signal.aborted && !res.destroyed && !res.writableEnded) {
         await driveOne({ send, runner: __scanRunners.ru, label: 'ru-scanner', query: req.query, signal, final: true });
       }
-    } else {
-      send('error', { message: `unknown source "${source}" (expected: ats | regional | both)` });
     }
     } finally {
+      archive.finish(signal.aborted ? 'stopped' : outcome);
       activeScan = null;
     }
     if (!res.writableEnded) res.end();
+  });
+
+  app.get('/api/scan/runs', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ runs: readScanRuns() });
   });
 
   // v1.18.0 — legacy /api/stream/scan-{en,ru} aliases removed. Any

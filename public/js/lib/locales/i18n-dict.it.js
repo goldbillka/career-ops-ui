@@ -542,6 +542,7 @@ window.__I18N_DICT_IT = {
   'scan.statusDone': "Scansione completata",
   'scan.statusFailed': "Scansione non riuscita",
   'scan.statusStopped': "Scansione fermata",
+  'scan.archiveInterrupted': "Scansione interrotta",
   'scan.errBannerTitle': "Scansione non riuscita",
   'scan.errRetry': "Riprova scansione",
   'scan.runAll': "Scansione di tutte le fonti…",
