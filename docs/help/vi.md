@@ -90,7 +90,7 @@ ngay trên máy của bạn.
 | **Archetype** | Hồ sơ vị-trí-mục-têu trong `config/profile.yml`. Thang điểm lấy khớp kỹ năng so với archetype đang hoạt động — **trường quan trọng nhất**. |
 | **Pipeline** | `data/pipeline.md` — hộp vào chứa các URL JD chờ đánh giá. |
 | **Tracker** | `data/applications.md` — bảng GFM lịch sử của mọi lần đánh giá + trạng thái ứng tuyển. |
-| **Báo cáo** | `reports/<NNN>-<company>-<DATE>.md` — đánh giá A–F đầy đủ cho từng JD, kèm điểm + độ chính đáng ở phần đầu. |
+| **Báo cáo** | `reports/<NNN>-<company>-<DATE>.md` — đánh giá A–G đầy đủ cho từng JD, kèm điểm + độ chính đáng ở phần đầu. |
 | **Lịch sử quét** | `data/scan-history.tsv` — nhật ký chỉ-ghi-thêm; chống trùng lặp qua các lần quét. |
 | **Điểm chứng minh** | Các khối bằng chứng STAR+R rút ra từ `cv.md`, dùng lại trong đánh giá, câu trả lời ứng tuyển, chuẩn bị phỏng vấn. |
 | **Kho JD** | `jds/jd-<date>-<ts>.txt` — mô tả công việc nguyên văn được lưu trong lúc đánh giá cho dấu vết kiểm toán. |
@@ -1308,28 +1308,18 @@ hiệu quả).
 3. **Thủ công** — chưa đặt khóa nào. Trang trả một prompt dạng đầy đủ
    bạn có thể dán vào Claude Code, ChatGPT, hay bất kỳ LLM nào khác.
 
-### Các phần đầu ra (career-ops.org A-F chính thức)
+### Các phần đầu ra (A–G — `modes/oferta.md`)
 
-> **Tái căn chỉnh v1.15.0.** Các chữ khối giờ khớp
-> [schema chính thức career-ops.org](https://career-ops.org/docs).
-> Các báo cáo trước v1.15 dùng A–G (với `C=Risks`, `F=Verdict`,
-> `G=Legitimacy`); chúng ta vẫn render nguyên trạng cho khả năng tương thích
-> ngược, nhưng báo cáo mới phát A–F với ngữ nghĩa chính thức
-> bên dưới. Điểm và Legitimacy giờ nằm ở phần đầu báo cáo
-> (`score: 4.2/5`, `legitimacy: High|Medium|Low`).
+> Mẫu `modes/oferta.md` hiện tại tạo bảy phần A–G. Điểm 0–5 và trạng thái xác thực ngắn gọn nằm ở đầu báo cáo; G chứa phần kiểm tra tin tuyển dụng chi tiết. H chỉ có bản nháp câu trả lời cho đơn ứng tuyển khi điểm đạt ít nhất 4,5. Chữ cái các phần không phải năm chiều chấm điểm. Báo cáo cũ vẫn hiển thị nguyên trạng.
 
-A. **Role Summary** — tóm tắt 3 gạch đầu dòng (rủi ro được nêu ngay tại chỗ).
-B. **CV Match** — top 3 kỹ năng trúng + top 3 còn thiếu.
-C. **Strategy** — khuyến nghị: nộp ngay / contacto trước /
-deep trước / bỏ qua. Trước đây là `Risks` trước v1.15.
-D. **Compensation** — so với
-`target.comp_total_min_usd` (legacy) hay `compensation.target_range`
-(chính thức).
-E. **Personalization** — góc cần dẫn dắt, định vị theo archetype,
-điểm móc cần nhắc trong thư xin việc / tiếp cận. Trước đây là `Application
-Strategy` trước v1.15.
-F. **STAR stories** — 1–3 khối S T A R sẵn sàn dán được điều chỉnh theo vị trí. Trước đây là `Verdict` (điểm thô) trước v1.15; điểm giờ
-xuất hiện ở phần đầu báo cáo cạnh `legitimacy`.
+A. **Role Summary**
+B. **Match with CV**
+C. **Level and Strategy**
+D. **Comp and Demand**
+E. **Customization Plan**
+F. **Interview Plan**
+G. **Posting Legitimacy**
+H. **Draft Application Answers**
 
 ### Lưu báo cáo
 
@@ -1431,22 +1421,7 @@ backfill được đánh số `N/A`, hiển thị huy hiệu chỉ-đọc thay v
 
 **Bảng tab giai đoạn (v1.131.0).** Phía trên bảng, một **dải tab giai đoạn** cho bạn đi bộ phễu: một tab **All** cộng một tab cho mỗi trạng thái chính thức, mỗi tab hiện số đếm toàn lịch sử trực tiếp — **bao gồm cả giai đoạn số đếm bằng-0**, nên toàn bộ pipeline luôn hiện rõ trong một cái nhìn. Bấm một giai đoạn để lọc bảng về nó; bấm lần nữa để quay về **All**. Các tab (và cách số đếm gộp các bí danh trạng thái đã bản địa hóa/legacy) đến từ `GET /api/tracker/stages`, vốn đọc cùng `templates/states.yml` máy chủ dùng — nên bộ tab luôn đồng bộ với từ vựng trạng thái của dự án gốc một cách tự động, không có danh sách hardcode nào trên trang. Search, bộ lọc điểm, các cột sắp xếp được và report/PDF/legitimacy từng dòng không đổi; khi bật logo, công ty của mỗi dòng hiện một dấu thương hiệu.
 
-**Kanban view (v2).** Cùng bảng đó còn đọc được dưới dạng **kanban**
-kéo-thả: mỗi trạng thái chính thức một cột (tiêu đề bảng được công bố
-là *{{t:track.kanbanBoardAria}}*, `track.kanbanBoardAria`), mỗi đơn một
-thẻ. Kéo một thẻ sang cột khác — hoặc focus nó và bấm **Move** — và
-thay đổi được **xem trước trước khi bất cứ thứ gì được ghi** 
-(`track.kanbanMoveHint`); một lần di chuyển đã xác nhận ghi một mục
-vào nhật ký kết quả và viết lại `data/applications.md`, và thẻ cho
-bạn biết điều đó (`track.moveJournal`) — để đổi trạng thái ngược lại,
-dùng nút **Outcome** của dòng. Các cột mà pipeline tự quản lý (và
-`Discarded`, vốn chỉ bạn mới có thể quyết ý nghĩa của nó) hiển thị
-chỉ-đọc (`track.kanbanReadOnly`) và từ chối thả vào. Nếu trình ghi
-kết quả của dự án gốc vắng mặt, việc di chuyển trạng thái bị tắt kèm
-một ghi chú thành thật (`track.kanbanMovesOff`). Trong lúc bảng tải,
-nó hiện cùng các hàng lấp lánh với phần còn lại của ứng dụng, và một
-bảng rỗng nói **No applications** (`track.kanbanEmpty`) kèm chỉ dẫn
-về pipeline (`track.emptyBody`).
+**Khung xem kanban (dựng lại trong v1.269.0).** Bảng kéo-thả đã trở thành một khung xem phễu duy nhất — xem **Bảng kanban phễu** bên dưới. Kanban trước đây có xem trước (bảng được công bố là *{{t:track.kanbanBoardAria}}*, thao tác chuyển được xem trước trước khi ghi, các cột pipeline chỉ đọc) không còn được gắn nữa.
 
 Danh sách trạng thái cho phép được ép phía máy chủ; gửi thứ gì khác trong
 `POST /api/tracker` sẽ mặc định về `Evaluated`. Chuyển tiếp
@@ -1466,6 +1441,18 @@ chính thức `Evaluated → Applied` diễn ra tự động khi bạn xác nh�
 | `PDF` | ✅ khi `generate pdf.mjs` đã chạy thành công cho dòng này. |
 | `Report` | Liên kết markdown tới `reports/*.md` tương ứng. |
 | `Notes` | Văn bản tự do, giới hạn 200 ký tự. |
+
+### Bảng kanban phễu (v1.269.0)
+
+Khung xem bảng của tracker được dựng lại thành một **phễu kanban**: chuyển bằng nút bật **{{t:track.viewTable}} | {{t:kanban.tab}}** phía trên bảng — bảng vẫn là chế độ mặc định và lựa chọn của bạn được ghi nhớ theo trình duyệt. Thay vì các hàng, bạn có một cột cho mỗi giai đoạn chuẩn, **gồm cả cột trống**, mỗi cột có huy hiệu đếm trực tiếp, nên cả phễu hiển thị trong một cái nhìn.
+
+**Di chuyển thẻ.** Kéo nó sang cột khác — việc chuyển được lưu ngay bằng bộ ghi chuẩn của tracker (`set-status.mjs` dưới khóa applications); nếu lưu thất bại, thẻ quay về cột cũ kèm thông báo trung thực. Mọi cột chuẩn đều nhận thẻ, kể cả cột trống; các thẻ trong cột cuối **{{t:track.kanbanOther}}** (một trạng thái mà bộ từ vựng chuẩn không biết) có thể kéo tới bất kỳ giai đoạn chuẩn nào, nhưng bản thân cột đó không phải điểm thả.
+
+**Bàn phím và trình đọc màn hình.** Thẻ có thể focus: **←** / **→** đưa nó tới giai đoạn trước / sau, **Enter** mở menu. Bộ đếm cột được công bố khi thay đổi, và mỗi thẻ mang nhãn được đọc lên (`#{num} {company}, {role} — {stage}`).
+
+**Ghi chú và giờ phỏng vấn.** **Enter** (hoặc nút ⋯) mở hộp thoại **{{t:kanban.modalTitle}}**: **{{t:kanban.notes}}** dạng văn bản tự do và **{{t:kanban.interviewAt}}** (ngày và giờ). Lưu ghi chúng vào ô Notes của hàng qua bộ ghi chú chuẩn — bản thân trạng thái không đổi — và hộp thoại luôn điền sẵn giá trị được ghi gần nhất, vì ghi chú là nhật ký chỉ-thêm-vào.
+
+**Trên điện thoại.** Dưới 900 px bảng trở thành dải cuộn ngang. Kéo hoạt động nơi nền tảng hỗ trợ và không có gì bắt buộc: bộ chọn **{{t:kanban.status}}** trong menu thẻ di chuyển mọi thẻ mà không cần kéo.
 
 ### Bộ lọc
 
@@ -1942,7 +1929,7 @@ kết quả, và tìm trên trình theo dõi issue tại
 career-ops-ui coi mỗi bảng việc làm là một **adapter** — một tệp đơn dưới
 [`server/lib/sources/<slug>.mjs`](../../server/lib/sources/) biết
 cách lấy + chuẩn hóa kết quả của một bảng. Hiện tại
-`server/lib/sources/` registry cung cấp **129** nguồn — **124 bảng tiếng Anh + 5 bảng tiếng Nga**. Bộ tiếng Anh trải khắp các ATS lớn (Greenhouse / Ashby / Lever /
+`server/lib/sources/` registry cung cấp **141** nguồn — **136 bảng tiếng Anh + 5 bảng tiếng Nga**. Bộ tiếng Anh trải khắp các ATS lớn (Greenhouse / Ashby / Lever /
 Workable / SmartRecruiters / Workday), các aggregator toàn bảng chọn bằng
 `provider:` tường minh (RemoteOK, Remotive, We Work Remotely, NoDesk, Get on Board,
 Amazon, …), và các ATS theo tenant tự phát hiện từ host `careers_url` hay
@@ -2227,11 +2214,11 @@ Mỗi mục trong ngăn kéo hiện:
 
 ## 19. Bản địa hóa ứng dụng sang ngôn ngữ của bạn
 
-Giao diện có bản cho 19 ngôn ngữ (English, Español, Français, Português, 한국어, 日本語, Русский, 简体中文, 繁體中文, Polski, Українська, Dansk, العربية, Deutsch, Italiano, Türkçe, हिन्दी, தமிழ், Tiếng Việt). Mọi nhãn trên màn hình đến từ một từ điển bản dịch, và bạn có thể thêm hay sửa một ngôn ngữ mà không đụng đến lô gic ứng dụng.
+Giao diện có bản cho 18 ngôn ngữ (English, Español, Français, Português, 한국어, 日本語, Русский, 简体中文, 繁體中文, Polski, Dansk, العربية, Deutsch, Italiano, Türkçe, हिन्दी, தமிழ், Tiếng Việt). Mọi nhãn trên màn hình đến từ một từ điển bản dịch, và bạn có thể thêm hay sửa một ngôn ngữ mà không đụng đến lô gic ứng dụng.
 
 **Bản dịch nằm ở đâu.** Từ v1.60.0 mỗi ngôn ngữ là một tệp riêng dưới `public/js/lib/locales/` — `i18n-dict.en.js`, `i18n-dict.es.js`, `i18n-dict.ru.js`, v.v. — một danh sách đơn giản các cặp `'key': 'text'`. Một `i18n-dict.aliases.js` dùng chung cho phép các khóa luôn phải đọc giống nhau (một nhãn thanh bên và tiêu đề trang của nó) trỏ về một bản dịch. `i18n-dict.js` gộp chúng lại lúc trang tải; bạn không bao giờ sửa nó.
 
-**Sửa hay thêm một cụm từ.** Mở tệp cho ngôn ngữ của bạn, tìm khóa (vd `'nav.scan'`) và sửa văn bản. Để thêm một nhãn hoàn toàn mới, thêm cùng khóa đó vào **tất cả 19** tệp ngôn ngữ với giá trị đã dịch, rồi tham chiếu nó trong trang qua `t('your.key')`. Chạy `npm test` — nó thất bại nếu ngôn ngữ nào thiếu khóa, nên không gì được đem đi dở dạng.
+**Sửa hay thêm một cụm từ.** Mở tệp cho ngôn ngữ của bạn, tìm khóa (vd `'nav.scan'`) và sửa văn bản. Để thêm một nhãn hoàn toàn mới, thêm cùng khóa đó vào **tất cả 18** tệp ngôn ngữ với giá trị đã dịch, rồi tham chiếu nó trong trang qua `t('your.key')`. Chạy `npm test` — nó thất bại nếu ngôn ngữ nào thiếu khóa, nên không gì được đem đi dở dạng.
 
 **Thêm cả một ngôn ngữ mới.** Chép `i18n-dict.en.js` thành `i18n-dict.<code>.js`, dịch mọi giá trị, rồi đăng ký mã trong `i18n.js` (danh sách ngôn ngữ + tự phát hiện trình duyệt), trong bộ lắp ráp `i18n-dict.js`, và thêm một dòng `<script>` trong `index.html`. Danh sách kiểm tra đầy đủ — kể cả ảnh chụp test và các tệp đồng hành help / README — nằm trong `docs/LOCALIZATION.md`.
 
@@ -2422,6 +2409,22 @@ Tab **My pipeline** vẽ tracker ứng tuyển của chính bạn — không gì
 
 Tab **Target role trend** là chế độ xem ban đầu: số đếm việc làm và lương trung vị theo quốc gia cho các vị trí mục tiêu của bạn, tổng hợp từ lượt quét gần nhất của bạn, với một bộ chọn tiền tệ và một tổng quan **Postings by target role**. **Save snapshot** ghi lại tổng hợp hiện tại để bạn xem số đếm việc làm di chuyển ra sao theo thời gian, và đường xu hướng đọc lại những ảnh chụp ấy. Dữ liệu thưa là mong đợi và được gán nhãn tham khảo — nó không bao giờ được làm đầy bằng số bịa.
 
+### Thống kê chi tiết (v1.269.0)
+
+Thẻ **{{t:statsd.tab}}** biến mỗi đơn ứng tuyển và mỗi bài đăng đã quét thành một bộ dữ liệu có thể lọc — lương theo đơn vị tiền bạn chọn, bốn biểu đồ và một bảng sắp xếp được với liên kết sâu vào `#/reports`.
+
+- **{{t:statsd.currency}}** — quy đổi USD→EUR/RUB/GBP/CNY theo tỷ lệ gần đúng đã được tài liệu hóa; mọi con số, trục biểu đồ và cột bảng đều tuân theo (đơn vị tiền lạ quay về USD thay vì đoán).
+
+- **{{t:statsd.period}}** — tháng vừa qua / quý vừa qua / năm vừa qua / toàn bộ thời gian. Các mục không có ngày dùng được bị loại khỏi các khoảng thời gian có giới hạn (trung thực, không đoán) và chỉ được tính trong “toàn bộ thời gian”.
+
+- **{{t:statsd.search}}** và chip khía cạnh — tìm kiếm chuỗi con theo công ty và vị trí, cộng các chip **{{t:statsd.facet.country}}** / **{{t:statsd.facet.status}}** / **{{t:statsd.facet.source}}** với bộ đếm trực tiếp. Chip kết hợp được: trong một nhóm chỉ cần một, giữa các nhóm thì tất cả phải khớp; **{{t:statsd.reset}}** xóa sạch.
+
+- **Bốn biểu đồ** — {{t:statsd.chart.salary}} (tối thiểu / trung vị / tối đa theo quốc gia), {{t:statsd.chart.funnel}}, {{t:statsd.chart.monthly}} và {{t:statsd.chart.companies}}.
+
+- **Khoan xuống chi tiết** — một bảng sắp xếp được theo tin đăng dưới các thẻ KPI (mục, mục có lương được phân tích, quốc gia, công ty); ô công ty là một liên kết thật vào `#/reports/{slug}` khi hàng có báo cáo.
+
+Đơn vị tiền hiển thị và khoảng thời gian được giữ giữa các lần tải lại (`career-ops-ui:statsCurrency` / `career-ops-ui:statsPeriod` trong localStorage).
+
 ### Toàn thời gian & lương thưởng
 
 Tab **Lifetime** (v1.118.0) chuyển tiếp hai script dự án gốc không tốn token, chỉ đọc: `stats.mjs` — bản gộp tracker toàn thời gian của bạn, các tỷ lệ phễu lũy kế (phản hồi / phỏng vấn / offer), tổng số scanner, và độ phủ cổng — và `salary-gap.mjs` — lương mong muốn so với đăng tuyển so với thực tế cho từng đơn, gộp từ các Machine Summary của báo cáo và `data/salary-observations.tsv`. Mẫu nhỏ được gán nhãn tham khảo; không có dự án gốc thì tab hiện một ghi chú trung thực.
@@ -2445,6 +2448,17 @@ Kế hoạch đổ vào một vùng văn bản có thể sửa — sửa bất c
 ### Xuất
 
 Dùng **Download .md**, **Save as PDF**, hay **Copy** để mang kế hoạch khỏi ứng dụng — cùng các nút xuất được dùng khắp các báo cáo AI của ứng dụng. PDF đi qua bộ tạo PDF nội dòng hiện có; Markdown là tải trực tiếp.
+
+### Bảng nhiệm vụ sự nghiệp
+
+**{{t:nav.tasks}}** (`#/tasks`, trong nhóm điều hướng **Growth**) là một kanban cá nhân cho công việc sự nghiệp của chính bạn — chuẩn bị phỏng vấn, kế hoạch học tập, follow-up kết nối — tách khỏi trình theo dõi ứng tuyển, vốn tiếp tục theo dõi tin tuyển dụng. Bảng có ba cột — **{{t:tasks.col.backlog}}**, **{{t:tasks.col.inProgress}}** và **{{t:tasks.col.done}}**, mỗi cột một bộ đếm trực tiếp — và kéo một thẻ giữa chúng chính là thay đổi trạng thái: nước đi được lưu ngay qua một lần gọi API chuẩn duy nhất, nếu lưu thất bại thẻ quay về cột của nó cùng một thông báo trung thực. Đường bàn phím làm điều tương tự — **←** / **→** di chuyển thẻ đang-focus, **Enter** mở hộp chi tiết — và dưới 900 px một ô chọn trạng thái trên từng thẻ làm y như vậy không cần kéo.
+
+Tạo một nhiệm vụ bằng nút **{{t:tasks.add}}** ở cột nó thuộc về. Hộp chi tiết chứa **{{t:tasks.field.title}}**, **{{t:tasks.field.notes}}** văn bản tự do, **{{t:tasks.field.priority}}** ba mức (cao / thường / thấp) và tối đa tám **{{t:tasks.field.tags}}** phân tách bằng dấu phẩy; lưu bằng **{{t:tasks.save}}** hoặc xóa sau xác nhận bằng **{{t:tasks.delete}}**. Mọi thứ lưu bền trong `data/career-tasks.json` ở thư mục dữ liệu dự án gốc của bạn — cục bộ trước, không đám mây.
+
+- **Ở đâu** — `#/tasks`, mục **{{t:nav.tasks}}** dưới Growth.
+- **Di chuyển** — kéo giữa ba cột (hoặc **←** / **→** trên thẻ đang-focus) = một nước đổi trạng thái chuẩn, tối ưu kèm hoàn tác.
+- **Tạo / sửa** — **{{t:tasks.add}}** cho từng cột; chi tiết: tiêu đề, ghi chú, mức ưu tiên, thẻ (≤ 8, phân tách dấu phẩy); **{{t:tasks.delete}}** hỏi trước.
+- **Lưu trữ** — `data/career-tasks.json` (tầng người dùng, sống qua các bản cập nhật).
 
 ## 28. Định hướng sự nghiệp (`#/orientation`)
 

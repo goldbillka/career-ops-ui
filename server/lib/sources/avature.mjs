@@ -85,7 +85,9 @@ function parseLocation(block) {
 // Tenants vary the result class: Synopsys uses `article--result`, Siemens
 // appends a position index (`article--result 1`). Accept any suffix.
 // careers.avature.net renders `article--jobs` cards instead (parent, 2026-09-28).
-const ARTICLE_RE_SOURCE = '<article class="article article--(?:result|jobs)\\b[^"]*"[\\s\\S]*?<\\/article>';
+// Deloitte USI drops the leading `article` class entirely:
+// `<article class="article--result ">` (parent #6593).
+const ARTICLE_RE_SOURCE = '<article class="(?:article )?article--(?:result|jobs)\\b[^"]*"[\\s\\S]*?<\\/article>';
 
 /**
  * Count the RAW result articles on a page (pre-filter). Pagination must stop
@@ -128,24 +130,46 @@ export function parseAvature(html, ctx = /** @type {any} */ ({})) {
   while ((a = re.exec(html)) !== null) {
     const block = a[0];
     // JobDetail path may or may not sit under /careers/ (branded tenants vary),
-    // so anchor on JobDetail/ itself rather than a fixed prefix. Prefer the
+    // so anchor on JobDetail itself rather than a fixed prefix. Prefer the
     // `class="link"` title anchor (most tenants); fall back to any JobDetail
     // anchor for tenants (e.g. Rohde & Schwarz) whose title link carries no
-    // class. Share/mailto buttons url-encode the path (%2FJobDetail%2F) so they
-    // never match the literal `/JobDetail/` and can't be mistaken for the title.
-    // An `article--jobs` card's class="link" anchor is a "View more" button, so
-    // its h3 header title anchor is tried first.
+    // class. Links are path-style `/JobDetail/<slug>/<id>` or query-style
+    // `/JobDetail?jobId=<id>` (e.g. Macquarie, parent #6477). Share/mailto
+    // buttons url-encode the path (%2FJobDetail%2F / %3F) so they never match
+    // and can't be mistaken for the title. An `article--jobs` card's
+    // class="link" anchor is a "View more" button, so its h3 header title
+    // anchor is tried first.
     const urlM =
-      block.match(/article__header__text__title[^>]*>\s*<a[^>]*href="([^"]*\/JobDetail\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/) ||
-      block.match(/<a[^>]*class="link"[^>]*href="([^"]*\/JobDetail\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/) ||
-      block.match(/<a[^>]*href="([^"]*\/JobDetail\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/);
+      block.match(/article__header__text__title[^>]*>\s*<a[^>]*href="([^"]*\/JobDetail[/?][^"]+)"[^>]*>([\s\S]*?)<\/a>/) ||
+      block.match(/<a[^>]*class="link"[^>]*href="([^"]*\/JobDetail[/?][^"]+)"[^>]*>([\s\S]*?)<\/a>/) ||
+      block.match(/<a[^>]*href="([^"]*\/JobDetail[/?][^"]+)"[^>]*>([\s\S]*?)<\/a>/);
     if (!urlM) continue;
     const title = clean(urlM[2]);
     if (!title) continue;
 
     let url = decodeEntities(urlM[1]);
-    if (/^https?:\/\//i.test(url)) {
-      // Absolute href — keep only if it lands on the tenant origin.
+    if (!/^https?:\/\//i.test(url)) {
+      if (!origin) continue; // no base to resolve a relative href against
+      // new URL resolves root-relative, path-relative and protocol-relative
+      // (//host/...) hrefs the way a browser would; string concatenation would
+      // turn the protocol-relative form into origin + "//host/...". A href it
+      // cannot resolve is dropped rather than emitted as a broken URL
+      // (parent #6477).
+      try {
+        url = new URL(url, origin).href;
+      } catch {
+        continue;
+      }
+      // A href with its own scheme (javascript:, data:, mailto:) is absolute,
+      // so new URL keeps it as it is: only http(s) is a job link. Defence in
+      // depth over the origin-host check below, which would drop these
+      // anyway (a scheme'd URL has no hostname) — but only http(s) may
+      // proceed to it (parent #6971).
+      if (!/^https?:\/\//i.test(url)) continue;
+    }
+    {
+      // `url` is absolute here (it started http(s) or resolved above) — keep
+      // it only if it lands on the tenant origin.
       let host = '';
       try {
         host = new URL(url).hostname.toLowerCase();
@@ -153,12 +177,9 @@ export function parseAvature(html, ctx = /** @type {any} */ ({})) {
         continue;
       }
       if (!originHost || host !== originHost) continue;
-    } else {
-      if (!origin) continue; // no base to resolve a relative href against
-      url = origin + (url.startsWith('/') ? url : '/' + url);
     }
 
-    const idM = url.match(/\/JobDetail\/[^/]*\/(\d+)/);
+    const idM = url.match(/\/JobDetail\/[^/]*\/(\d+)/) || url.match(/\/JobDetail\?(?:[^#]*&)?jobId=(\d+)/i);
     out.push({
       id: `avature-${idM ? idM[1] : url}`,
       title,
@@ -222,8 +243,10 @@ function resolveMaxPages(company) {
 
 /**
  * Fetch + normalize an Avature tenant's SearchJobs list (paginated by jobOffset
- * in steps of 6). Stops on an empty page, a page that adds no fresh rows (offset
- * ignored / looped), a RAW-short page, or the page cap. A page-1 failure
+ * in steps of 6). Stops on an empty page (no result cards), a repeated page
+ * (rows parsed but all already seen — offset ignored / looped), a RAW-short
+ * page, or the page cap. A full page whose rows the parser dropped (non-http
+ * scheme, no title) still advanced, so the walk goes on. A page-1 failure
  * throws; a later-page failure keeps the collected partials and logs.
  *
  * @param {string} endpoint host-pinned Avature URL (from buildEndpoint)
@@ -254,7 +277,11 @@ export async function fetchAvature(endpoint, opts = {}) {
       console.error(`  ⚠ avature: page ${page + 1} failed (${err.message}) — keeping the ${out.length} jobs collected so far`);
       break;
     }
-    if (rows.length === 0) break;
+    // A page is stalled when it has no cards (empty) or every parsed row was
+    // already seen (the offset repeated a page). Zero fresh rows alone is
+    // not enough: a page of cards whose links the parser dropped (non-http
+    // scheme, no title) still advanced, so the walk goes on (parent #6971).
+    if (raw === 0) break; // truly empty page
 
     let fresh = 0;
     for (const row of rows) {
@@ -263,7 +290,10 @@ export async function fetchAvature(endpoint, opts = {}) {
       fresh += 1;
       out.push(row);
     }
-    if (fresh === 0) break; // offset ignored / looped
+    // Stop only on a repeated page (rows parsed, all already seen). A page
+    // of cards whose links were all dropped still advanced — the walk
+    // continues and the RAW-short check below ends the real board.
+    if (fresh === 0 && rows.length > 0) break; // offset ignored / looped
     // RAW page length — one unparseable card on a full page must not end the
     // walk (the old FILTERED-vs-PAGE_SIZE test stopped it a page early).
     if (raw < PAGE_SIZE) break; // last page

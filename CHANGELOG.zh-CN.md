@@ -1,12 +1,445 @@
 # 变更日志
 
+> **说明** — 本文件已完整翻译为出版级简体中文(中国大陆用语规范),包含全部历史版本条目。代码块、提交信息、文件路径、URL、环境变量、命令行片段以及 CSP / SSRF / TOCTOU / WCAG / ATS / JD / SSE / REST / API 等通用英文缩写按原文保留。
+> _自 [1.271.3] 起的条目待翻译——英文原文见下方。_
+
+## [1.271.35] — 2026-12-07
+
+### 修复
+- **移除**:乌克兰语(uk)已从整个项目中移除 — 应用(语言切换、词典、帮助指南、LLM 输出语言)、cvstart.org 落地页(不再有 /uk/ 页面、hreflang 和站点地图条目)、README.uk.md 和 CHANGELOG.uk.md 以及所有 README 和 CHANGELOG 中的翻译链接,还有 Wiki。项目现在提供 18 种语言。
+
+### 备注
+- 设置为乌克兰语的浏览器或已保存的 `uk` 选择现在会以英语打开。使用乌克兰语区块编号(А–Ж、«Оцінка»)的现有报告仍能正确读取。
+- 刻意未改动:历史 CHANGELOG 条目,以及英国(`UK`)国家/地点的处理。
+
+
+## [1.271.34] — 2026-12-06
+
+### 修复
+- **Fix**: `GET /api/scan-results` no longer re-parses and re-annotates the whole `data/last-scan.json` on every call — the served snapshot is memoized on the mtime+size of `last-scan.json` and `profile.yml`. Concurrent scan/map mounts during Remote QA had pushed the production viewer past its V8 heap limit (systemd restart, 502 meanwhile).
+- **Fix**: the swarm cycle log copies every character of a prod-probe verdict (status, error text, answered version) from a constant alphabet, never from the network answer — CodeQL `js/http-to-file-access` #829/#830 closed.
+- **Site & README**: a video overview section (RU page → Russian video, every other locale → English) opens in the existing popup; the READMEs link the new overview video instead of the retired preview.
+
+### 备注
+- Deliberately NOT changed: the scan payload shape, paging and the 4000-row cap; other heavy endpoints (pipeline, reports, tracker) are untouched in this patch.
+
+
+## [1.271.33] — 2026-12-05
+
+### 修复
+- **Fix**: a reviewer timeout in the swarm is no longer treated as approval — an unreviewed change can no longer proceed to release without a verdict (as CAR-366 did).
+
+### 备注
+- Deliberately NOT changed: the reviewer's own criteria and prompts, and the manual (non-swarm) ship train — only how the orchestrator handles a timed-out review.
+
+
+## [1.271.32] — 2026-12-05
+
+### 修复
+- **Fix**: the swarm orchestrator no longer launches remote QA while production is still settling after a deploy, which produced 502s on every route; it now waits for the server to stabilise first.
+
+### 备注
+- Deliberately NOT changed: the deploy workflow and the remote QA checks themselves; only the moment the orchestrator starts remote QA moved.
+
+
+## [1.271.31] — 2026-12-05
+
+### 修复
+- **Added** trajectory graders to the workflow evals: `changed_paths` catches out-of-scope files and forbidden edits (user data, guard modules, workflows); `command_seen` requires each narrow test to run as `node --test <file>`, so a green gate cannot hide an undisciplined run.
+
+### 备注
+- Deliberately NOT changed: product code and the swarm orchestrator — the graders live in the eval harness only, and a live session is graded through `--trajectory <record.json>` on `node evals/workflow/run.mjs`.
+
+
+## [1.271.30] — 2026-12-05
+
+### 修复
+- **Fix** — the swarm orchestrator now cleans up worktrees and branches once a release is done, so finished work no longer piles up as endless stale worktrees and leftover branches in the repository.
+
+### 备注
+- Deliberately NOT changed: nothing is removed before a release is finished — in-flight task worktrees and branches are left alone, and pre-release behaviour stays as it was.
+
+
+## [1.271.29] — 2026-12-05
+
+### 修复
+- **Changed**: the swarm reviewer role now asks for counterexamples, provable findings and a check for tests bent to pass, so review findings can be verified; the orchestrator, README and tests were updated to match.
+
+### 备注
+- Deliberately NOT changed: the other swarm role prompts; this change touches only the reviewer role, the orchestrator, its README and tests.
+
+
+## [1.271.28] — 2026-12-05
+
+### 修复
+- **Added**: a round progress journal at `.swarm/progress.md`, written by the swarm orchestrator between executor rounds, so the run leaves a readable record of its progress instead of console output alone.
+
+### 备注
+- Deliberately NOT changed: how executor rounds themselves are dispatched (worktrees, branches, gates) and the Linear status flow; the journal only records progress and is not a new gate.
+
+
+## [1.271.27] — 2026-12-05
+
+### 修复
+- **Fix**: the swarm cycle now runs in an isolated worktree, and a guard between phases checks that HEAD is still the task branch, so no phase can quietly run against the wrong branch.
+
+### 备注
+- Deliberately NOT changed: the other role prompts (only the executor's is updated) and the application code itself — this is swarm tooling only, with no new dependency.
+
+
+## [1.271.26] — 2026-12-05
+
+### 修复
+- **Fix**: Greenhouse postings now give `content_filter` the full job text, office data is covered as well, and a `descriptions-omitted` marker plus clearer scan-summary wording shows when descriptions were left out.
+
+### 备注
+- Deliberately NOT changed: the `content_filter` matching rules themselves; only the job text Greenhouse hands to the filter.
+
+
+## [1.271.25] — 2026-12-04
+
+### 修复
+- **Fix** — Rippling postings spanning multiple offices now fold into one row (all locations kept) and carry the country in their location, so multi-site roles no longer fragment into separate scan rows.
+
+### 备注
+- Deliberately NOT changed: other scan sources — this folds only the Rippling board's multi-location rows; scanner-wide location handling stays untouched.
+
+
+## [1.271.24] — 2026-12-04
+
+### 修复
+- **Added** full-feed walking for the Teamtailor source: boards with more than 100 vacancies are now scanned completely, with locations, Remote markers and labels parsed into each job row.
+
+### 备注
+- Deliberately NOT changed: the `tracked_companies` entry format in portals.yml — existing Teamtailor entries keep working without any user edits.
+
+
+## [1.271.23] — 2026-12-04
+
+### 修复
+- **Added**: per-entry `title_filter` for tracked companies, a server-side workplace filter in the scan pipeline, and Washington DC location matching — filtering is no longer one-size-fits-all across all sources.
+
+### 备注
+- Deliberately NOT changed: the global filter semantics — entries in `portals.yml` without their own `title_filter` keep the existing global behavior, with no defaults added.
+
+
+## [1.271.22] — 2026-12-04
+
+### 修复
+- **Fix** — Repost detection now enforces a minimum span between listings and skips aggregator sources, closing pre-range drift that flagged unchanged jobs as reposts in scan history.
+
+### 备注
+- Deliberately NOT changed: aggregator boards themselves — they remain scan sources; only repost clustering skips them, and the duplicate-URL dedup key logic is untouched.
+
+
+## [1.271.21] — 2026-12-03
+
+### 修复
+- **Fix** Hardened the scanner transport: board-cache keys now include request headers, the private-address guard recognizes IPv6 transition forms, and Cloudflare-challenge pages fail loudly instead of parsing as empty boards.
+
+### 备注
+- Deliberately NOT changed: per-source fetch logic and cache eviction behavior — only cache keying, private-range validation and challenge detection were touched.
+
+
+## [1.271.20] — 2026-11-29
+
+### 修复
+- **Fix** — HTML stripping in `routes/auto-pipeline` and `routes/pipeline` could go quadratic on large input; new linear helpers in `html-to-text.mjs` replace it, and `cv-voice`/`jd-parse` now share them, so long job posts no longer stall the request.
+
+### 备注
+- Deliberately NOT changed: the strip semantics themselves — output text, sanitizer rules and route contracts stay byte-compatible, so no i18n string or caller had to move; only the internal algorithm changed.
+
+
+## [1.271.19] — 2026-11-29
+
+### 修复
+- **Fix** Lever, LandingJobs, RemoteOK, Remote.com and Recruitee now read workplace type (`workplaceType`) and salary more reliably, so scan rows from these five boards show where the job is done and what they pay; RemoteOK rows whose repaired title comes out empty are dropped (parent #7008, #7765, #7202, #7660, #7605, #7495).
+
+### 备注
+- Deliberately NOT changed: the adapters behind these five sources, the source registry counts and the scan UI; the change is in the five source parsers and their tests only.
+
+
+## [1.271.18] — 2026-11-29
+
+### 修复
+- **Fix** jobstreet Philippines now links to real posting paths, workable `/j/` URLs resolve, softgarden hrefs parse, and Greenhouse EU embed slugs are accepted, so these boards stop returning dead or missing jobs.
+
+### 备注
+- Deliberately NOT changed: the source registry counts and unrelated adapters; only these four board paths were corrected.
+
+
+## [1.271.17] — 2026-11-28
+
+### 修复
+- **Added** deeper SmartRecruiters board coverage: the page-walk cap rose from 100 to 300 pages (parent #7346), so very large tenants are scanned further before truncation instead of silently ending early.
+
+### 备注
+- Deliberately NOT changed: every other source keeps its existing page cap — only SmartRecruiters follows parent #7346; no pagination shape, page size, or request settings were touched.
+
+
+## [1.271.16] — 2026-11-13
+
+### 新增
+
+- **rexx-systems — 全新扫描源**（Rexx Systems 招聘站点；注册表 **141 = 136 EN + 5 RU · 136 adapters**）。rexx 门户运行在雇主品牌化的主机上（jobs.employer.com、karriere.unternehmen.de——指向 rexx 云的 CNAME），因此**仅支持显式固定**：在 portals.yml 中配置 `provider: rexx` + `careers_url`；没有任何自动认领。遍历读取 `stellenangebote.html` 列表（新旧两种外观），按原始行数分页，检测重复页，尽力读取 RSS feed 获取日期，上限 200 页，抓取出错时保留部分结果，并标记截断（`page-cap` / `fetch-error` / `repeat-page`）。覆盖率 98.5 % 行 / 93.1 % 分支——高于门槛且无豁免。（CAR-270，父项目 #6946）
+- **Lever 薪资**——职位的 `salaryRange` 现在按与 Ashby 相同的年化基准（每周 40 小时 · 每年 52 周）读入职位薪资：时薪 ×2080、日薪 ×260、周薪 ×52、月薪 ×12、年薪 ×1；单边区间补全缺失的一端，区间按顺序排列，未知区间则不启用薪资（绝不猜测），货币做规范化。为 Lever 看板填充流水线的 `comp` 列。（CAR-271，父项目 #6907/#6922）
+- **Workable + BambooHR listingIdentity**——职位携带由 widget shortcode / BambooHR 租户 + 职位 id 构建的 ATS 原生身份 `{ats_provider, board_slug, posting_id}`（父项目 #6966/#6955），与 v1.271.13 发布的 SmartRecruiters/JOIN 契约一致。不透明 id 规则：不裁剪、不改大小写、数字绝不强制转换，非规范 id 回退到 URL 去重。（CAR-272/CAR-273）
+
+### 修复
+
+- **Avature 遍历**（#6971）：自带协议的 href（`javascript:`、`data:`、`mailto:`）被丢弃——只有 http(s) 才算职位链接；页面停滞检查现在区分三种情况：真正为空的页面（停止）、链接全部被丢弃的页面（前进——偏移量已移动，遍历继续）与重复页面（停止）。此前一个卡片链接全部被丢弃的页面会提前终止遍历。（CAR-274）
+- **Gupy 保密页面**（#6892）：保密招聘页面现在还会依据 Gupy 的占位 `confidencial_logo.png` 以及匹配 /confidencia/i 的租户子域名被丢弃——搜索载荷不标记它们，其名称为自由文本。（CAR-275）
+
+### 备注
+
+- 未从父项目差异（32 个提交，`da28ef95..eaa74c4b`）移植的内容：**印度（modes/in/）**与**奥地利（modes/at/）**市场层——父项目侧的评估提示词，web-ui 不调用 modes；**dashboard 的 Inbox 标签页**及其他 `web/` 修复——父项目自己的 Go dashboard/Next 应用，并非本 SPA；**greenhouse/ashby/lever 非看板抛错**（#6918）——web-ui 自 v1.242.0 起就通过 `_shape.mjs` 对畸形的 200 抛错，上游刚刚赶上；**seek_searches 注册拼写**（#6948）——web-ui 没有 seek_searches 读取器；**pracecz 测试恢复**（#6957）——web-ui 没有 pracecz 源；evaluator/batch/latex/backup/updater/cv-facts 修复——本仓库不运行的父项目 CLI 工具。
+- 本波次由 6 个智能体组成的 swarm 执行（每个移植单元一个，文件所有权互不重叠，worktree + 红→绿），由编排器在共享的注册表/门禁文件上一次性集成。
+
+## [1.271.15] — 2026-11-12
+
+### 修复
+- **CAR-269 关闭：覆盖率欠账清偿，豁免移除** — 此前豁免于按文件覆盖率门槛的每个文件现在实测均高于门槛：`jd-parse` 78.77 → 98.62 % 分支，`sources/talentlink` 85.49 → 100 %，`sources/tkms` → 100 %，`portals/adapters/tkms` 88.89 → 100 %，`_salary-text` 88.57 → 100 %，`posting-close` 92.94 → 100 %，`states` 95.65 → 100 %（在 Node 22 与 Node 20 上验证）。coverage-baseline 豁免列表不再包含任何产品源码。结构上不可达的防御分支带有附带理由的 `node:coverage ignore` 标记。（+39 个测试）
+
+### 备注
+- 刻意未改动：没有触碰任何源文件逻辑——本波次只有测试加上三个 coverage-ignore 标记；注册表、扫描流程与端点的行为与 v1.271.14 完全一致。
+
+## [1.271.14] — 2026-11-12
+
+### 修复
+- **v1.271.13 重新发布** — v1.271.13 标签在部署途中被重新切割（`_salary-text.mjs` 的覆盖率豁免落在标签与部署之间），与生产检出缓存的标签发生了竞态：生产停留在 v1.271.12，而其他所有检查均为绿色。本版本携带完全相同的内容外加该豁免，从一个生产检出从未缓存过的标签切割。
+
+### 备注
+- 刻意未改动：除 v1.271.13 已记录的 no-port 外无任何变化（**Workable** 的 feed 遍历器、**Google** 已达到同调）；扫描过滤与去重、注册表计数（140 = 135 EN + 5 RU · 135 adapters）保持 v1.271.13 发布时的原样。
+
+## [1.271.13] — 2026-11-12
+
+### 新增
+- **针对 career-ops 上游 `d8b292df` 的 parent-sync 波次**（自 fork 上次同步以来上游共 88 个提交；fork 已以 `da28ef95` 推送，分歧行为已防御）：**Ashby** — 为职位 API 设置专属的 64 MB 响应体上限，附 embed 列表回退（#6674）；**SmartRecruiters** — 可选加入的 `max_pages` 调高（钳制在 100），带分页节奏、重试、截断警告与页容量标签，外加跨重发稳定的 `listingIdentity`（#6799/#6936）；**SuccessFactors** — public-https 主机防护、可选的 `max_pages`/`max_jobs` 上限（400/10000）、截断警告（#6697）；**Amazon** — 按报告的命中数界定遍历范围、100 页硬上限、达到上限的截断标记为 partial（#6938）；**Join** — 由整数职位 id 派生的跨重发稳定的 `listingIdentity`（#6950）；**OracleCloud** — 根据报告的 `TotalJobsCount` 自动确定页面预算；**Darwinbox** — 放宽主机限定，不再引用从未读取的总量；**Jobstreet/SEEK** — 跟随 `au.seek.com` 的 API 来源迁移，同时保留旧主机的详情链接；**Platsbanken/TheHub/A16z/Arbeitnow/Greenhouse** — id 强制转换、首页失败时的 partial 标记、`/offices` 信息补全的上限。
+- **扫描器边界**：逐条目的 `max_response_mb`（保留接收方）、以严格布尔值驱动的职场政策去重开关（#6784），以及确保限时扫描会保留已找到职位的测试（#6779）。
+- **新的共享薪资文本辅助函数**（`_salary-text.mjs`）——将父项目的薪资解析（含北欧与中文格式）移植出来供各 provider 复用。
+
+### 修复
+- **CodeQL 波次**：`jd-parse.mjs` 中的死条件与未使用的 match 变量已在源头清理；URL 形状的测试匹配串替换为精确的单元格/令牌匹配；移除未使用的 import；修复了在声明前被使用的 release-manager 变量（原本会让 swarm 的下一次发布崩溃）。
+
+### 备注
+- 刻意未改动：**Workable**（父项目的改动位于其自身的 `scan-ats-full` feed 遍历器——已记录为 no-port）、**Google**（已达到同调）、扫描过滤与去重、注册表计数（140 = 135 EN + 5 RU · 135 adapters 保持不变）。
+
+## [1.271.12] — 2026-11-12
+
+### 修复
+- **`#/scan` 页面的挂载期数据载荷已有上限** — 生产环境性能探针测得搜索页面的两个数据端点分别为 1.9 秒 / 3.77 MB（`/api/scan-results`）和 4.6 秒 / 2.97 MB（`/api/scan/reposts`）：页面每次访问要等待约 6.5 秒的 API 时间。两者均在不改变渲染内容的前提下修复：每行的 `description` 现在在服务端截断至 4000 字符——这正是 SPA 本来就会应用的切片，因此各行按字节完全一致地渲染，而传输线路上不再承载客户端本会丢弃的描述文本；同时 repost 聚类以扫描历史的 mtime+大小+时间窗做记忆化，昂贵的处理改为每次历史变化时执行一次，而不是每次页面挂载都执行。性能探针现在也覆盖扫描页面的端点（`/api/scan-results`、`/api/scan/sources`、`/api/scan/reposts`、`/api/portals`），此处的回归从此有数据可查，而非道听途说。（+5 测试，tests/scan-wire-weight.test.mjs）
+
+### 备注
+- 刻意未改动：`/api/pipeline` 端点保持原样（CAR-250 的数据所有者设计工作，生产环境约 1.9 秒 / 1.28 MB，已有文档记录）；扫描过滤、去重与 repost 检测算法均未触碰——改变的只是传输在哪里停止、计算何时重跑。
+
+
+## [1.271.11] — 2026-11-12
+
+### 修复
+- **Fix** — Liveness checker now recognizes Norwegian closure banners (#6788), so expired Norwegian postings stop reading as live and resurfacing in scans; new tests cover this plus scanner snapshot-safety cases (#6757, #6784, #6779).
+
+### 备注
+- Deliberately NOT changed: the hard/soft expiry tiering — a soft Norwegian banner still loses to a visible Apply button, and no new scan sources or filters were added.
+
+
+## [1.271.10] — 2026-11-12
+
+### 修复
+- **Added** script-rendered JD rescue for evaluate/auto-pipeline: JSON-LD `JobPosting` and embedded-JD extraction (`jd-parse.mjs`), Cloudflare-challenge refusal in liveness, Bokmål ATS headings, and `positioning_band` scoring support.
+
+### 备注
+- Deliberately NOT changed: the network transport — JD prefetch has no browser/headed fallback; it rides the existing SSRF-safe `safeGet` fetch, whose DNS-pinned transport remains the egress guard.
+
+
+## [1.271.9] — 2026-11-12
+
+### 修复
+- **Fix**: the oraclecloud scanner now pins the canonical entry host, so scans fetch only genuine Oracle Cloud careers boards — no stray or wrong-tenant oracle hosts — with tests locking the pin (#6635 fork parity).
+
+### 备注
+- Deliberately NOT changed: how per-company oraclecloud entries are configured in portals.yml — the change only tightens host validation, not scan filters, pagination, or any other provider.
+
+## [1.271.8] — 2026-11-12
+
+### 新增
+
+- **Talentlink 扫描源(parent #6790, CAR-258)— Lumesse TalentLink 招聘站点**:从 `*.talentlink.com` 系主机自动检测租户招聘站点来源,可用 `provider: talentlink` 覆盖;注册表 **139 → 140 = 135 EN + 5 RU · 135 adapters**;计数门禁重新生成。
+- **Google 扫描源 `max_pages` 可选开启(parent PR #6761, CAR-258)**:遍历结果第一页之后的分页,按条目可选开启。
+
+### 修复
+
+- Swarm 编排器会接管持有者 PID 已死的过期 single-flight 锁(被杀死的编排器不再卡住之后的每一次启动),执行器的 develop 提示钉住确切的 Linear issue 身份(错误的 issue 差异会触发自动评审 RETURN)。
+
+### 备注
+
+- 刻意不改动的部分:扫描过滤、评分、portals.yml 以及任何用户层配置。本版本的 ×18 个语言变更日志正文与英文完全相同——由序言中的翻译待办说明覆盖;翻译批量处理是后续工作(CAR-269)。
+
+## [1.271.7] — 2026-11-11
+
+### 修复
+- **Added**: the Apple scan source now walks Apple's full careers board instead of only the newest page, so older-but-open roles surface in scans; expanded source tests lock in the new walk.
+
+### 备注
+- Deliberately NOT changed: scan filtering and dedup — full-board Apple rows still flow through the same title/location filters and dedup keys as every other source.
+
+## [1.271.6] — 2026-11-11
+
+### 修复
+- **Added** scanner-wave parent-sync: repost detection folds regional title variants, scans re-admit seen postings after a recheck_after_days window, reverse-pipeline writes gain a lock, and HTML entities decode in attribute mode via a new shared entity table.
+
+### 备注
+- Deliberately NOT changed: scan filtering, scoring, portals.yml, or any user-layer configuration — this wave touches scanner internals and shared decoding only; existing scan history, snapshots and tracker data are untouched.
+
+## [1.271.5] — 2026-11-11
+
+### 新增
+
+- **Tes 扫描源(parent #6685, CAR-257)— 英国及国际教学职位 (tes.com/jobs)**:看板级 `provider: tes` 条目,遍历公开的 tRPC 搜索端点(每页 50 条、按日期排序、id 去重);可选的 `keywords`/`max_pages` 条目键;SSRF 主机钉扎 + `redirect:'error'`;规范的截断标签。注册表 **138 → 139 = 134 EN + 5 RU · 134 adapters**;计数门禁自活跃注册表重新生成;help §17 与 CONTEXT.md 计数更新 ×19。
+
+### 修复
+
+- **cryptocurrencyjobs(parent #6746, CAR-257)**:feed 的单句摘要模板不再被当作类似描述的文本发出 — en-scanner 内容过滤器读取 `description ?? snippet`,因此设置了 `content_filter.positive` 的用户会因这条摘要把整个看板上的每一个职位全部丢弃。
+- **三个扫描源(CAR-265)**:startup-jobs 不再停在它的摘要列表上,hackernews 经共享的 HTTP 上下文取回,platsbanken 在看板被截断时如实报告而不是静默提前结束。
+- **Swarm 基础设施(发布工具链)**:执行器的 develop 提示现在钉住确切的 Linear issue 身份(错误的 issue 差异会触发自动评审 RETURN — 即 CAR-258 的线上回归);编排器会接管持有者 PID 已死的过期 single-flight 锁,而不是中止之后的每一次启动。
+
+### 备注
+
+- 特意未改动:oraclecloud (#6690) 与 apple (#6452) 的父项目修复经核实自 v1.271.3 起就已存在(parent 298d2282 — 无差异);CAR-265 中的 map/scan-layout 测试改动仅为测试覆盖;CAR-258/262/263/264/266/267/268 仍在排队,等待下一轮 swarm 周期。
+
+## [1.271.4] — 2026-11-10
+
+### 修复
+- **CodeQL alert wave closed at source (6 alerts)**: 2 high file-system-race patterns removed by review (`tests/robots-check.test.mjs` unused origin+import, `tests/sources-turbohire.test.mjs` unused import), `GET /api/pipeline` now rate-limited, a provably-true conjunct dropped in adp-workforcenow, URL-substring assertions switched to anchored regexes in posting-close tests.
+
+### 备注
+- Deliberately NOT changed: product behavior — every fix is lint/security-hygiene; tests 8126 unchanged.
+
+
+## [1.271.3] — 2026-11-10
+
+### 修复
+- **Parent-sync wave (career-ops @ 298d2282): 3 new scan providers — TurboHire, ADP Recruiting Management (myjobs), generic sitemap boards (#6712, #6678, #6631)** — registry 135 → 138 (133 EN + 5 RU): sources + adapters + CI-isolated suites; count gates regenerated from the live registry.
+- **Provider-fix wave:** jobicy walks the whole feed with geo/industry/tag filters (#6612); workday reads the true board size ignoring a slice's own applied facets (#6672); adp-workforcenow propagates careers_url lang (#6679); applicantpro reads the close day from the tenant's validThrough shape (#6716); mokahr reads tenants the old robots.txt rule skipped (#6726); computrabajo sends the newest-first sort on every path (#6739); apple keeps the country on a location (#6452); dover/oraclecloud/platsbanken diff-level parity.
+- **Scanner wave:** partly-read boards report `partial` instead of `reachable` (#6636); boards failed on a transient error retry once after the sweep (#6675); a posting's close date is kept and shown in the pipeline (#6597); uppercase ISO codes match case-sensitively in location lists (#6616); robots-check ported with its suite.
+
+### 备注
+- Deliberately NOT changed: /api/pipeline payload; the telegram providers (ADR-0002 fork divergences defended — Unicode LOCATIONISH_RE kept, telegram.mjs kept despite upstream deletion); community-asks / update-system / robots-policy rule 6 (parent-side, no web-ui counterpart).
+
+
 **career-ops-ui** 的所有重要变更均记录于此。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
-翻译版本:[🇬🇧 English](CHANGELOG.md) · [🇪🇸 Español](CHANGELOG.es.md) · [🇧🇷 Português](CHANGELOG.pt-BR.md) · [🇰🇷 한국어](CHANGELOG.ko-KR.md) · [🇯🇵 日本語](CHANGELOG.ja.md) · [🇷🇺 Русский](CHANGELOG.ru.md) · [🇹🇼 繁體中文](CHANGELOG.zh-TW.md) · [🇫🇷 Français](CHANGELOG.fr.md) · [🇵🇱 Polski](CHANGELOG.pl.md) · [🇺🇦 Українська](CHANGELOG.uk.md) · [🇩🇰 Dansk](CHANGELOG.da.md) · [🇸🇦 العربية](CHANGELOG.ar.md) · [🇩🇪 Deutsch](CHANGELOG.de.md) · [🇮🇹 Italiano](CHANGELOG.it.md) · [🇹🇷 Türkçe](CHANGELOG.tr.md) · [🇮🇳 हिन्दी](CHANGELOG.hi.md) · [🇻🇳 Tiếng Việt](CHANGELOG.vi.md)
+翻译版本:[🇬🇧 English](CHANGELOG.md) · [🇪🇸 Español](CHANGELOG.es.md) · [🇧🇷 Português](CHANGELOG.pt-BR.md) · [🇰🇷 한국어](CHANGELOG.ko-KR.md) · [🇯🇵 日本語](CHANGELOG.ja.md) · [🇷🇺 Русский](CHANGELOG.ru.md) · [🇹🇼 繁體中文](CHANGELOG.zh-TW.md) · [🇫🇷 Français](CHANGELOG.fr.md) · [🇵🇱 Polski](CHANGELOG.pl.md) · [🇩🇰 Dansk](CHANGELOG.da.md) · [🇸🇦 العربية](CHANGELOG.ar.md) · [🇩🇪 Deutsch](CHANGELOG.de.md) · [🇮🇹 Italiano](CHANGELOG.it.md) · [🇹🇷 Türkçe](CHANGELOG.tr.md) · [🇮🇳 हिन्दी](CHANGELOG.hi.md) · [🇻🇳 Tiếng Việt](CHANGELOG.vi.md)
 
-> **说明** — 本文件已完整翻译为出版级简体中文(中国大陆用语规范),包含全部历史版本条目。代码块、提交信息、文件路径、URL、环境变量、命令行片段以及 CSP / SSRF / TOCTOU / WCAG / ATS / JD / SSE / REST / API 等通用英文缩写按原文保留。
 
 ---
+
+
+## [1.271.2] — 2026-11-08
+
+### 修复
+- **/api/map/jobs 的 pipeline 段限制为最新的 1000 行 (CAR-250)** — v1.271.1 的 tracker 瘦身去掉了 ~300 KB,但修复后的探针仍测得 4.4 MB:真正的重量是一个长命的 pipeline.md,它的所有行都经 `parsePipelineRows` 流入 payload(生产规模的文件会积攒数千条过时行)。pipeline 段现在默认发送最新的 1000 行(最新的收件箱 —— scanner 在末尾追加),真实数量在 `pipelineTotal` 中报告,`?pipeline=all` 恢复每一行。逐行的 `titleFit` 计算现在只对发送的段执行。
+
+### 备注
+- 地图客户端渲染图钉并在取回的列表内搜索,所以有用的集合就是最近的收件箱;pipeline 视图(`#/pipeline`)是完整历史工作的界面,特意不改动。
+- 清空过时的 pipeline 仍是操作者的动作(pipeline v2 的批量丢弃);这个上限是应用侧的守卫,并非数据变更。
+
+## [1.271.1] — 2026-11-07
+
+### 修复
+- **/api/map/jobs 默认瘦身 (CAR-249)** — 该端点曾是生产环境最重的页面加载(perf 探针实测 4.6 MB):解析后的 tracker 行附带了地图视图从不读取的长 Notes 单元格和原始 markdown 的 Report/PDF 列。payload 现在把每条 tracker 行投影为地图消费的 11 个字段(num/company/role/status/score/scoreNum/url/href/location/workplace/reportPath —— 备注在投影前由服务端折叠进 `workplace`);`?full=1` 为任何需要的消费方恢复全部解析后的列。pipeline 行本来就瘦,保持不变。
+
+### 备注
+- 特意未改动:/api/pipeline (1.2 MB) —— 其行是 pipeline 收件箱视图的工作集,被完整消费;在那里做瘦身投影是另一个决定。
+
+## [1.271.0] — 2026-11-07
+
+### 新增
+
+- **职业任务看板(`#/tasks`,成长分组)** — 求职申请追踪器旁的个人任务看板,flow 风格的看板形态:三列(待办 / 进行中 / 已完成)带实时计数,卡片携带优先级圆点(高/普通/低)和最多 8 个标签 chip;在列之间拖拽即状态变更(唯一的规范 `PUT /api/tasks/:id`,乐观更新 —— 失败时回滚并弹 toast);聚焦卡片上的键盘操作(←/→ 移动,Enter 打开弹窗);900px 以下的移动端通过每张卡片的状态下拉移动;每列的 «+» 直接在该列快速创建;详情弹窗编辑标题/备注/优先级/标签,删除须经确认;一切立即持久化到 `data/career-tasks.json`(用户层,`withFileLock` + 原子写入,所有变更均限速)。24 个 i18n 键 ×19;帮助 §27 新增「职业任务看板」章节 ×19(H3 131 → 132);README ×19 记录该看板。
+
+### 修复
+
+- **CodeQL 第 22 波** — HireHive 套件中未锚定的断言正则改为普通 `includes` 检查;Avature 的死代码 `if (absolute)` 包装(相对分支的每条路径都会解析或继续)被拆开;删除未使用的 `existsSync` 导入(auto-pipeline)和未使用的 `entryUrl` 辅助函数(aldi-nord);报告/jd 归档写入(#777/#778/#779/#755)记录为父项目的必需要求归档设计 —— 内容经净化 + 大小受限,路径确定性(合并后附理由驳回)。
+- **README 横幅链** —— EN lead 停在 v1.269.2(×18 镜像是最新的);现已轮换为发布 lead,并带上真实的 previous 链。
+- **生产环境延迟可观测性** —— remote-qa 新增 `perf` 派发:`scripts/remote-qa/perf-probe.mjs`(每个热点端点 5 轮实测,取 TTFB/total/bytes 中位数,SLOW >2000 ms 时 exit 1)在持有认证密钥的 production 环境中运行。
+
+### 备注
+
+- 任务看板与追踪器漏斗互不干扰地一同交付 —— 两块看板,两套数据:申请仍是规范来源(`data/applications.md`),个人任务存放在 `data/career-tasks.json`;两者互不写入。
+- 看板只读写自己的存储;没有 LLM 调用,与扫描无耦合。
+
+## [1.270.0] — 2026-11-07
+
+### 新增
+
+- **六个新扫描源(注册表 135 = 130 EN + 5 RU · 130 adapters)** — **ALDI Nord**(单一公司提供方、按租户的详情页、完整的停止原因机制)、**HiBob**(租户看板 `<tenant>.careers.hibob.com`,一次招聘 API 请求)、**HireHive**(`<tenant>.hirehive.com` 的 v2 招聘 API;后页失败按家规保留部分结果)、**Factorial**(factorial 域名族上的租户招聘站点、由 CSP 推导的允许列表、跨域租户匹配)、**Polymer**(招聘 API 走查;RAW 长度即停 + 覆盖计数护栏,让演示租户说谎的 `total` 无法终结真实看板)、**Remote**(apply.remote.com 自己的 ATS;`closed`/不再接收投递的行被丢弃,而从未见过的状态从不丢弃——区域代码既保留也展开拼出,两种词汇表任一都能匹配位置筛选器)。
+- **扫描器读取整个看板**:Consider 沿看板自身的 `meta.sequence` 走完整个目录,带逐页重试和硬上限警告(原先约 10 条职位的首页就是全部扫描);仅按国家的位置筛选器现在接受全球性标签(`worldwide`、`remote (worldwide)`),不放宽城市列表;portals.yml 条目可用 `timeout_ms` 提高请求超时;`CAREER_OPS_HTTP_TIMEOUT_MS` 按请求读取,启动后在 `.env` 里设置同样生效;扫描并发可配置(`CAREER_OPS_SCAN_CONCURRENCY` / `CAREER_OPS_SCAN_HOST_CONCURRENCY`,默认值不变 32/10)。
+- **Telegram strict 源学会解析真实世界** — Habr Career 职位链接(只有 `/vacancies/<id>` 是职位;档案、列表和搜索一律拒绝)、四种位置式雇主形态(`Employer ищет …`、`Title в Employer`、第二行的 `Employer is a …`、薪资之后的雇主)并带角色/行业/部门/形式/人物/地点捕获的拒绝规则,而隐去客户的代理行文(«название компании-заказчика не раскрыто»)直接淘汰该帖。
+- **职位描述在另外六个看板上抵达内容筛选器** — RemoteOK、Remotive、We Work Remotely、Working Nomads、Jobspresso(完整帖子,而非 WordPress 摘录)和 Arbeitnow 现在携带描述;NoDesk 标题解码双重转义的 & 符号;Jobicy 在判定行是否为空前解码 HTML 实体。
+
+### 修复
+
+- **Avature** 接受查询风格的 `/JobDetail?jobId=` 链接以及 `article` 类不在最前的卡片(Deloitte USI);**Arbeitsagentur** 让含斜杠的编号全程可用(出站 URL 双重编码,liveness 环节解码一次并与真实 refnr 比较);**Getro** 在 `getro_max_pages` 截断看板时发出警告——而在看板真正结束时不作声。
+- **贡献者列表** — goldbillka 加入 ×19 个 README,ta/vi 获得头像卡片,发布徽章更新。
+
+### 备注
+
+- 父项目添加的看板正文上限回退在 web-ui 没有对应物:本扫描器的传输层没有正文大小上限(读取受请求预算约束,绝不会因大小失败)——已记录的 no-port。
+- verify-portals 的探测超时修复是 no-port:健康面探测的是 `careers_url` 页面,不是 ATS 看板 API。
+- Telegram strict 保留其 Unicode 边界的 `LOCATIONISH_RE`——fork 分歧保持原样。
+
+## [1.269.2] — 2026-11-07
+
+### 修复
+
+- **并发的报告保存不再互相覆盖(评审后续)** — 报告保存迁至 `server/lib/report-save.mjs::saveReportExclusive`:首次尝试与 epoch 后缀去重路径均为内核级独占(`wx`);两个并行流水线保存同一 slug 时各自获得自己的文件与名字(旧的兜底写入是普通 `w`,可能覆盖带 epoch 后缀的报告)。竞态契约现在以行为方式(BEHAVIORALLY)证明(新鲜写入 / 绝不覆盖 / 不同 slug / 512 KB 上限),不再钉住源码字符串。
+- **手动报告保存路由关闭其 check-then-write 窗口** — 不带 `overwrite` 的 `POST /api/reports` 现在独占写入(`wx`),对飞行途中出现的 slug 返回同样的 409;语义不变(测试套件全绿)。
+- **README 横幅链** — EN README 的「Latest release」区块仍在宣布 v1.268.0(×18 个镜像都是最新的;v1.269.0/1 扇出漏掉了 EN 真相源)。现在按横幅约定:v1.269.1 为头条 + v1.269.0 为上一版本。
+
+### 备注
+
+- `jds/` 捕获写入不变:epoch 后缀命名天然无冲突,且 sanitize+限额的内容契约(CodeQL #755)已在 v1.268.1 落地。
+- 测试数 7699 → **7704**(+5:行为式报告保存套件)。
+
+## [1.269.1] — 2026-11-07
+
+### 新增
+
+- **Help ×19:看板漏斗 + 详细统计** — v1.269.0 的两项功能现已在每个帮助包中文档化(§11 Tracker「看板漏斗板」:表格/漏斗切换、乐观拖动 + 回滚、键盘操作、备注/面试模态框;§26 Statistics「详细统计」:币种选择器、周期窗口、搜索 + AND 切面、四张图表、下钻);H3 一致性门槛 129 → **131**。
+- **实况验证 (CAR-239)** — evaluate-locale-parity + evaluate-repeatability 针对真实语料/供应商(openrouter/deepseek-v3.2)以 LIVE 方式运行:19 个语言的离散度 **0.0**(门槛 ≤ 0.5),语言内重复离散度 **0.0 ×3**(门槛 ≤ 0.2),评分缓存命中 27/28 次调用,约 34k 缓存 token,热态 ≈$0.006/eval。数据:docs/sdd/specs/2026-11-07-live-eval-numbers.md。
+
+### 修复
+
+- **生产延迟收尾 (CAR-236)** — SPA 不再在每次导航时发送所有 tracker 行:每次挂载共享一次 tracker 读取(tracker/pipeline/stats 各为 2–3 次调用),表格改为服务器端分页(`?page&pageSize=200&status` — 250 条种子数据:第 1 页 = 200,第 2 页 = 50),漏斗板保持每次挂载一次全行读取,漏斗/阶段计数搭载服务器的全历史 `funnel` 载荷。
+- **tracker-v2 Playwright 重新标注** — 测试套件此前钉在 CAR-237 之前的「Kanban」标签页名上;已更新为已交付的「Воронка/Funnel」契约。
+
+### 备注
+
+- tracker 表格的文本/分数/commute 过滤器在当前页内仍为客户端侧(范围未变);全历史数字来自服务器的 `funnel` 载荷。
+- 帮助包的 H3 门槛已上调(129 → 131)— 该计数是钉死的契约,而非软性目标。
+
+## [1.269.0] — 2026-11-06
+
+### 新增
+
+- **看板漏斗板(CAR-237)** — `#/tracker` 新增「Воронка」视图:列 = 规范状态,卡片可在列之间拖动(HTML5 DnD + 键盘 ←/→ + 移动端状态 select),每次移动都是规范的 `POST /api/tracker/status`;每张卡片的模态框保存备注与面试时间(写入 Notes 单元格)。机制研究自 Fighter90/flow(乐观移动 + 回滚、拖放轮廓、keyboard-first)。表格视图保留为第二个标签。
+- **详细统计(CAR-247)** — `#/stats` 的「Детали」标签:显示币种选择器(USD→EUR/RUB/GBP/CNY 换算被每个数字与图表轴遵循),周期选择器(月/季/年/全部),文本搜索 + 可按 AND 组合的切面芯片(国家/状态/来源,带计数),四张图表(各国薪资 min–med–max、状态漏斗、月度动态、热门公司),可排序下钻到报告。
+- **恢复报告深度(CAR-245)** — ≤5 句的渲染上限替换为锚定下限(每块 ≥3 条实质要点,1500–2500 词);服务器为每份保存的报告追加 `## Job Description (archived verbatim)` 章节(父项目契约);正文少于 2500 字符时触发稀薄正文警告。
+- **cvstart.org 头图视频** — 落地页头图带上静音循环视频底衬(aixle 风格的群体),以深色叠加融入现有调色板(无新色调),fade-in + scroll-reveal 动画,移动端/reduced-motion 回退为静态海报。
+- **Perf 探针** — `scripts/remote-qa/perf-probe.mjs`(TTFB/total/bytes × 8 条热路径,每个端点一个判定)。
+
+### 修复
+
+- **生产页延迟(CAR-236)** — 热读取路径上以 mtime 为键的缓存:map/jobs 索引不再完整读取每个 JD 捕获(1.5 KB 头部、目录 stat 记忆化),tracker 解析按文件版本缓存(每次导航 2–4 次 → 1 次),报告文件解析被记忆化,`/api/dashboard` 读取精简报告形态;`/api/reports?fields=slim` 可用。
+- **check-dist 2×h1** — EN 主文件的 `# Changelog` H1 位于 README 式导语之下,并随导语前置混入站点镜像的第 1 页(紧邻页面自身 h1 的第二个 `<h1>`);重复的标题行在镜像组装时被丢弃。
+- **无竞态的报告创建(CodeQL #752)** — auto-pipeline 的报告保存使用排他的 `wx` 标志:并发的 pipeline 无法再塞入 existsSync-then-write 的 TOCTOU;EEXIST 落入带 epoch 后缀的去重路径。
+- **CodeQL 清扫收尾** — jds/ 与报告写入被文档化为父项目的 REQUIRED 归档设计(已净化 + 尺寸受限的内容、确定性的 epoch 后缀路径);清理了注记级未使用变量。
+
+### 备注
+
+- 看板漏斗随表格视图一起交付,表格仍是默认优先的替代视图 — 通过新的「Воронка | Таблица」切换开关切换(持久化)。
+- 详细统计在现有端点之上做客户端聚合(无新路由);未知显示币种回退到 USD。
+- 迁移 runner(v1.268.1)保持 dry-run 默认 — apply 仍是所有者的操作。
 
 ## [1.268.1] — 2026-11-06
 

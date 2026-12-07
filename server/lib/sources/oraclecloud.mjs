@@ -45,13 +45,17 @@
  * SSRF defence: `assertOraclecloudUrl` requires HTTPS + an ORC host (regex
  * host-pinned), and every fetch uses `redirect:'error'`. An off-host
  * ExternalURL is never emitted — the parser falls back to the tenant-built
- * job URL (anti-injection, same idiom as avature).
+ * job URL (anti-injection, same idiom as avature). An entry that serves ORC
+ * only on its own domain may name that ONE host exactly in `oracle_host:`
+ * (upstream #6635); it is compared exactly, checked before every fetch, and
+ * never widens the https-only rule.
  *
  * Used by the oraclecloud adapter
  * (server/lib/portals/adapters/oraclecloud.mjs).
  */
 import { fetchJson, delay, BROWSER_LIKE_USER_AGENT } from '../http-json.mjs';
 import { decodeEntities } from '../html-entities.mjs';
+import { markTruncated } from '../board-truncation.mjs';
 
 // `oraclecloud(?:[1-9][0-9]?)?` = the unnumbered apex plus the numbered family
 // oraclecloud1.com … oraclecloud99.com (some tenants live only on a numbered
@@ -60,8 +64,48 @@ import { decodeEntities } from '../html-entities.mjs';
 // keeps this a BOUNDED host pin, never a wildcard `oraclecloud<anything>.com`.
 export const ORACLE_HOST_RE = /^[a-z0-9-]+\.fa\.(?:[a-z0-9-]+\.)?(?:ocs\.)?oraclecloud(?:[1-9][0-9]?)?\.com$/i;
 
+// A bare DNS name — no scheme, port, path or wildcard; one hostname exactly.
+// Same shape as upstream's providers/eightfold.mjs BRANDED_HOST_RE.
+const BRANDED_HOST_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+/**
+ * The entry's opt-in branded ORC host (`oracle_host`), lowercased, or null.
+ *
+ * Some employers serve Oracle Recruiting Cloud only on their own domain behind
+ * a CDN, with no *.oraclecloud.com pod host anywhere (Dell: jobs.dell.com →
+ * enterpriseplatform.dell.com — Akamai DNS, a *.dell.com-only certificate, no
+ * pod host in the page; the CE REST API answers there unchanged, upstream
+ * #6635). Mirrors upstream's `eightfold_host` idiom: the pin stays EXACT —
+ * only the one host the entry names is trusted, never a pattern.
+ *
+ * @param {any} entry
+ * @returns {string|null}
+ */
+export function brandedOracleHost(entry) {
+  const raw = entry && entry.oracle_host;
+  if (typeof raw !== 'string') return null;
+  const host = raw.trim().toLowerCase();
+  return host.length <= 253 && BRANDED_HOST_RE.test(host) ? host : null;
+}
+
+/**
+ * The host-pin decision shared by the guard and the resolve path: an ORC pod
+ * host, or — when the entry names one — exactly that branded host.
+ * @param {string} hostname
+ * @param {string|null} branded
+ */
+export function isTrustedOracleHost(hostname, branded) {
+  return ORACLE_HOST_RE.test(hostname)
+    || (branded !== null && hostname.toLowerCase() === branded);
+}
+
 export const PAGE_SIZE = 200;
-export const MAX_PAGES = 25; // safety cap (~5000 jobs); hard ceiling like workday
+export const MAX_PAGES = 25; // default cap (~5000 jobs) when the entry sets no max_pages and the tenant reports no total
+// Upper bound an entry may opt in to with `max_pages` (~20000 jobs, 100
+// requests of 200 rows at 250ms spacing). JPMorgan Chase alone has 7000+
+// postings, which the default cannot cover; the bound stays finite so a typo
+// can't walk a board forever (CAR-255 parity, upstream #6690).
+export const HARD_MAX_PAGES = 100;
 const INTER_PAGE_DELAY_MS = 250; // WAF-aware spacing between same-host pages
 const SNIPPET_CAP = 500;
 
@@ -74,8 +118,14 @@ export const meta = {
   region: 'en',
 };
 
-/** Defence-in-depth host guard on every URL this source touches. @param {string} url */
-export function assertOraclecloudUrl(url) {
+/**
+ * Defence-in-depth host guard on every URL this source touches. When the
+ * entry names a branded host (`oracle_host`), that ONE host is trusted in
+ * addition to the ORC pod pattern — exactly, never as a pattern.
+ * @param {string} url
+ * @param {string|null} [branded] the entry's exact `oracle_host` pin, when present
+ */
+export function assertOraclecloudUrl(url, branded = null) {
   let parsed;
   try {
     parsed = new URL(url);
@@ -83,8 +133,8 @@ export function assertOraclecloudUrl(url) {
     throw new Error(`oraclecloud: invalid URL: ${url}`);
   }
   if (parsed.protocol !== 'https:') throw new Error(`oraclecloud: URL must use HTTPS: ${url}`);
-  if (!ORACLE_HOST_RE.test(parsed.hostname)) {
-    throw new Error(`oraclecloud: untrusted hostname "${parsed.hostname}" — must match *.fa[.<region>][.ocs].oraclecloud.com`);
+  if (!isTrustedOracleHost(parsed.hostname, branded)) {
+    throw new Error(`oraclecloud: untrusted hostname "${parsed.hostname}" — must match *.fa[.<region>][.ocs].oraclecloud.com or the entry's oracle_host`);
   }
   return url;
 }
@@ -108,8 +158,9 @@ function toEpochMs(value) {
  * entry's `api:`/careers_url. Honors optional `entry.siteNumber` /
  * `entry.locationId` overrides.
  *
- * @param {string} rawUrl host-pinned ORC careers URL
- * @param {{ siteNumber?: string, locationId?: string|number }} [entry]
+ * @param {string} rawUrl host-pinned ORC careers URL (pod host, or a branded
+ *   host named exactly in `entry.oracle_host`)
+ * @param {{ siteNumber?: string, locationId?: string|number, oracle_host?: string }} [entry]
  * @returns {{host:string, lang:string, siteNumber:string, locationId:(string|null)}|null}
  */
 export function resolveSite(rawUrl, entry = {}) {
@@ -121,7 +172,7 @@ export function resolveSite(rawUrl, entry = {}) {
     return null;
   }
   if (parsed.protocol !== 'https:') return null;
-  if (!ORACLE_HOST_RE.test(parsed.hostname)) return null;
+  if (!isTrustedOracleHost(parsed.hostname, brandedOracleHost(entry))) return null;
 
   const segs = parsed.pathname.split('/').filter(Boolean);
   // Path shape: /hcmUI/CandidateExperience/<lang>/sites/<siteNumber>/...
@@ -265,10 +316,11 @@ export function parseOraclecloud(json, site, companyName) {
   return { jobs, total, listLen: list.length };
 }
 
-/** Resolve the page cap: a positive integer `max_pages` on the entry, capped. */
-function resolveMaxPages(company) {
+/** Resolve the page cap: a positive integer `max_pages` on the entry, capped
+ * at HARD_MAX_PAGES. Exported for unit tests. */
+export function resolveMaxPages(company) {
   const v = company && company.max_pages;
-  if (Number.isInteger(v) && v > 0) return Math.min(v, MAX_PAGES);
+  if (Number.isInteger(v) && v > 0) return Math.min(v, HARD_MAX_PAGES);
   return MAX_PAGES;
 }
 
@@ -284,21 +336,43 @@ function resolveMaxPages(company) {
  * @param {{ fetchImpl?: Function, signal?: AbortSignal, company?: object }} [opts]
  */
 export async function fetchOraclecloud(endpoint, opts = {}) {
-  const { fetchImpl = fetch, signal, company = {} } = opts;
-  assertOraclecloudUrl(endpoint);
+  const { fetchImpl = fetch, signal, company = {}, sleep: sleepOpt } = opts;
+  // Test seam (mirrors apple.mjs): an injectable sleep keeps a long-walk test
+  // instant; the default stays the signal-aware delay.
+  const sleep = sleepOpt || ((ms) => delay(ms, signal));
+  // The entry's exact branded-host pin (`oracle_host`, upstream #6635) —
+  // honored by every guard below.
+  const branded = brandedOracleHost(company);
+  assertOraclecloudUrl(endpoint, branded);
   const site = resolveSite(endpoint, company);
   if (!site) throw new Error(`oraclecloud: cannot derive API URL from ${endpoint}`);
-  const maxPages = resolveMaxPages(company);
+  // CAR-255 parity (upstream) — `opts.maxPages` is the liveness-probe budget:
+  // honor it as a ceiling so a probe costs one request instead of the whole
+  // board, and never let a probe read as a cap stop below.
+  const probeBudget = Number(opts.maxPages);
+  const probing = Number.isInteger(probeBudget) && probeBudget > 0;
+  let entryMaxPages = resolveMaxPages(company);
+  // An entry's own max_pages is the user's choice and is kept as set. Without
+  // one, a tenant that reports TotalJobsCount already bounds the walk, so the
+  // default rises to cover that total, up to HARD_MAX_PAGES: a fixed 25 pages
+  // read 5000 of JPMorgan's 7118 postings. MAX_PAGES stays the cap only for a
+  // tenant that reports no total, where nothing else ends the walk.
+  const autoRaise = !(Number.isInteger(company?.max_pages) && company.max_pages > 0);
+  let maxPages = Math.min(entryMaxPages, probing ? probeBudget : Infinity);
   const companyName = (company && typeof company.name === 'string') ? company.name : '';
 
   /** @type {Map<string, object>} */
   const seen = new Map();
   let total = null;
+  // Set when the loop's own bound ended the walk on the last allowed page —
+  // the tenant still reported more (or reports no total at all), so the board
+  // is only partly read.
+  let capped = false;
   for (let page = 0; page < maxPages; page += 1) {
     const offset = page * PAGE_SIZE;
     const apiUrl = buildApiUrl(site, offset, PAGE_SIZE);
-    assertOraclecloudUrl(apiUrl); // SSRF guard before every fetch
-    if (page > 0) await delay(INTER_PAGE_DELAY_MS, signal);
+    assertOraclecloudUrl(apiUrl, branded); // SSRF guard before every fetch
+    if (page > 0) await sleep(INTER_PAGE_DELAY_MS);
 
     let json;
     try {
@@ -323,7 +397,16 @@ export async function fetchOraclecloud(endpoint, opts = {}) {
         fresh += 1;
       }
     }
-    if (total === null && pageTotal !== null) total = pageTotal;
+    if (total === null && pageTotal !== null) {
+      total = pageTotal;
+      // Without an explicit max_pages, a tenant that reports its total sizes
+      // the page budget (up to HARD_MAX_PAGES); an entry's own max_pages is
+      // kept as set. A probe budget (opts.maxPages) still wins.
+      if (autoRaise) {
+        entryMaxPages = Math.max(entryMaxPages, Math.min(Math.ceil(total / PAGE_SIZE), HARD_MAX_PAGES));
+        maxPages = Math.min(entryMaxPages, probing ? probeBudget : Infinity);
+      }
+    }
 
     // Dead-board guard: a page-0 response that reports a nonzero board (or no
     // count at all) but ships NO requisitionList is not an empty board — it is
@@ -353,6 +436,19 @@ export async function fetchOraclecloud(endpoint, opts = {}) {
     if (total !== null) {
       if (offset + PAGE_SIZE >= total) break;
     } else if (listLen < PAGE_SIZE) break;
+    if (page === maxPages - 1 && !probing) capped = true;
   }
-  return [...seen.values()];
+  const all = [...seen.values()];
+  if (capped) {
+    // Walked every allowed page and the tenant still reports more: say so
+    // (canonical partial-read shape, board-truncation.mjs) instead of
+    // returning a silent prefix, and tell the operator what to do next
+    // (upstream #6690's advice, naming the opt-in ceiling).
+    const advice = maxPages < HARD_MAX_PAGES
+      ? `raise max_pages on this entry for more (up to ${HARD_MAX_PAGES})`
+      : `max_pages is already at the ${HARD_MAX_PAGES}-page ceiling`;
+    console.error(`⚠️  oraclecloud: ${companyName || endpoint} stopped at max_pages=${maxPages} (${all.length}${total === null ? '' : ` of ${total}`} jobs) — the board is partial (${advice})`);
+    markTruncated(all, 'page-cap', { fetched: all.length, ...(total !== null ? { total } : {}) });
+  }
+  return all;
 }

@@ -1,6 +1,435 @@
 # Changelog (Deutsch)
 
+
 > Dieses Changelog enthält die vollständige Versionsgeschichte. Einträge, die vor der deutschen Lokalisierung (v1.85.0) veröffentlicht wurden, stehen unten im englischen Original — Übersetzung ausstehend; maßgeblich bleibt [🇬🇧 CHANGELOG.md](CHANGELOG.md).
+
+## [1.271.35] — 2026-12-07
+
+### Behoben
+- **Entfernt**: Die ukrainische Sprache (uk) ist aus dem gesamten Projekt entfernt — die App (Sprachumschalter, Wörterbuch, Hilfeleitfaden, Antwortsprache des LLM), die Landingpage cvstart.org (keine /uk/-Seiten, hreflang- oder Sitemap-Einträge), README.uk.md und CHANGELOG.uk.md samt Übersetzungslinks in jeder README und jedem CHANGELOG sowie das Wiki. Das Projekt unterstützt jetzt 18 Sprachen.
+
+### Hinweise
+- Ein auf Ukrainisch eingestellter Browser oder eine gespeicherte `uk`-Auswahl öffnet jetzt auf Englisch. Bestehende Berichte mit ukrainischer Blocknummerierung (А–Ж, «Оцінка») werden weiterhin korrekt gelesen.
+- Bewusst NICHT geändert: historische CHANGELOG-Einträge und die Behandlung des Landes/Standorts Vereinigtes Königreich (`UK`).
+
+
+## [1.271.34] — 2026-12-06
+
+### Behoben
+- **Fix**: `GET /api/scan-results` no longer re-parses and re-annotates the whole `data/last-scan.json` on every call — the served snapshot is memoized on the mtime+size of `last-scan.json` and `profile.yml`. Concurrent scan/map mounts during Remote QA had pushed the production viewer past its V8 heap limit (systemd restart, 502 meanwhile).
+- **Fix**: the swarm cycle log copies every character of a prod-probe verdict (status, error text, answered version) from a constant alphabet, never from the network answer — CodeQL `js/http-to-file-access` #829/#830 closed.
+- **Site & README**: a video overview section (RU page → Russian video, every other locale → English) opens in the existing popup; the READMEs link the new overview video instead of the retired preview.
+
+### Hinweise
+- Deliberately NOT changed: the scan payload shape, paging and the 4000-row cap; other heavy endpoints (pipeline, reports, tracker) are untouched in this patch.
+
+
+## [1.271.33] — 2026-12-05
+
+### Behoben
+- **Fix**: a reviewer timeout in the swarm is no longer treated as approval — an unreviewed change can no longer proceed to release without a verdict (as CAR-366 did).
+
+### Hinweise
+- Deliberately NOT changed: the reviewer's own criteria and prompts, and the manual (non-swarm) ship train — only how the orchestrator handles a timed-out review.
+
+
+## [1.271.32] — 2026-12-05
+
+### Behoben
+- **Fix**: the swarm orchestrator no longer launches remote QA while production is still settling after a deploy, which produced 502s on every route; it now waits for the server to stabilise first.
+
+### Hinweise
+- Deliberately NOT changed: the deploy workflow and the remote QA checks themselves; only the moment the orchestrator starts remote QA moved.
+
+
+## [1.271.31] — 2026-12-05
+
+### Behoben
+- **Added** trajectory graders to the workflow evals: `changed_paths` catches out-of-scope files and forbidden edits (user data, guard modules, workflows); `command_seen` requires each narrow test to run as `node --test <file>`, so a green gate cannot hide an undisciplined run.
+
+### Hinweise
+- Deliberately NOT changed: product code and the swarm orchestrator — the graders live in the eval harness only, and a live session is graded through `--trajectory <record.json>` on `node evals/workflow/run.mjs`.
+
+
+## [1.271.30] — 2026-12-05
+
+### Behoben
+- **Fix** — the swarm orchestrator now cleans up worktrees and branches once a release is done, so finished work no longer piles up as endless stale worktrees and leftover branches in the repository.
+
+### Hinweise
+- Deliberately NOT changed: nothing is removed before a release is finished — in-flight task worktrees and branches are left alone, and pre-release behaviour stays as it was.
+
+
+## [1.271.29] — 2026-12-05
+
+### Behoben
+- **Changed**: the swarm reviewer role now asks for counterexamples, provable findings and a check for tests bent to pass, so review findings can be verified; the orchestrator, README and tests were updated to match.
+
+### Hinweise
+- Deliberately NOT changed: the other swarm role prompts; this change touches only the reviewer role, the orchestrator, its README and tests.
+
+
+## [1.271.28] — 2026-12-05
+
+### Behoben
+- **Added**: a round progress journal at `.swarm/progress.md`, written by the swarm orchestrator between executor rounds, so the run leaves a readable record of its progress instead of console output alone.
+
+### Hinweise
+- Deliberately NOT changed: how executor rounds themselves are dispatched (worktrees, branches, gates) and the Linear status flow; the journal only records progress and is not a new gate.
+
+
+## [1.271.27] — 2026-12-05
+
+### Behoben
+- **Fix**: the swarm cycle now runs in an isolated worktree, and a guard between phases checks that HEAD is still the task branch, so no phase can quietly run against the wrong branch.
+
+### Hinweise
+- Deliberately NOT changed: the other role prompts (only the executor's is updated) and the application code itself — this is swarm tooling only, with no new dependency.
+
+
+## [1.271.26] — 2026-12-05
+
+### Behoben
+- **Fix**: Greenhouse postings now give `content_filter` the full job text, office data is covered as well, and a `descriptions-omitted` marker plus clearer scan-summary wording shows when descriptions were left out.
+
+### Hinweise
+- Deliberately NOT changed: the `content_filter` matching rules themselves; only the job text Greenhouse hands to the filter.
+
+
+## [1.271.25] — 2026-12-04
+
+### Behoben
+- **Fix** — Rippling postings spanning multiple offices now fold into one row (all locations kept) and carry the country in their location, so multi-site roles no longer fragment into separate scan rows.
+
+### Hinweise
+- Deliberately NOT changed: other scan sources — this folds only the Rippling board's multi-location rows; scanner-wide location handling stays untouched.
+
+
+## [1.271.24] — 2026-12-04
+
+### Behoben
+- **Added** full-feed walking for the Teamtailor source: boards with more than 100 vacancies are now scanned completely, with locations, Remote markers and labels parsed into each job row.
+
+### Hinweise
+- Deliberately NOT changed: the `tracked_companies` entry format in portals.yml — existing Teamtailor entries keep working without any user edits.
+
+
+## [1.271.23] — 2026-12-04
+
+### Behoben
+- **Added**: per-entry `title_filter` for tracked companies, a server-side workplace filter in the scan pipeline, and Washington DC location matching — filtering is no longer one-size-fits-all across all sources.
+
+### Hinweise
+- Deliberately NOT changed: the global filter semantics — entries in `portals.yml` without their own `title_filter` keep the existing global behavior, with no defaults added.
+
+
+## [1.271.22] — 2026-12-04
+
+### Behoben
+- **Fix** — Repost detection now enforces a minimum span between listings and skips aggregator sources, closing pre-range drift that flagged unchanged jobs as reposts in scan history.
+
+### Hinweise
+- Deliberately NOT changed: aggregator boards themselves — they remain scan sources; only repost clustering skips them, and the duplicate-URL dedup key logic is untouched.
+
+
+## [1.271.21] — 2026-12-03
+
+### Behoben
+- **Fix** Hardened the scanner transport: board-cache keys now include request headers, the private-address guard recognizes IPv6 transition forms, and Cloudflare-challenge pages fail loudly instead of parsing as empty boards.
+
+### Hinweise
+- Deliberately NOT changed: per-source fetch logic and cache eviction behavior — only cache keying, private-range validation and challenge detection were touched.
+
+
+## [1.271.20] — 2026-11-29
+
+### Behoben
+- **Fix** — HTML stripping in `routes/auto-pipeline` and `routes/pipeline` could go quadratic on large input; new linear helpers in `html-to-text.mjs` replace it, and `cv-voice`/`jd-parse` now share them, so long job posts no longer stall the request.
+
+### Hinweise
+- Deliberately NOT changed: the strip semantics themselves — output text, sanitizer rules and route contracts stay byte-compatible, so no i18n string or caller had to move; only the internal algorithm changed.
+
+
+## [1.271.19] — 2026-11-29
+
+### Behoben
+- **Fix** Lever, LandingJobs, RemoteOK, Remote.com and Recruitee now read workplace type (`workplaceType`) and salary more reliably, so scan rows from these five boards show where the job is done and what they pay; RemoteOK rows whose repaired title comes out empty are dropped (parent #7008, #7765, #7202, #7660, #7605, #7495).
+
+### Hinweise
+- Deliberately NOT changed: the adapters behind these five sources, the source registry counts and the scan UI; the change is in the five source parsers and their tests only.
+
+
+## [1.271.18] — 2026-11-29
+
+### Behoben
+- **Fix** jobstreet Philippines now links to real posting paths, workable `/j/` URLs resolve, softgarden hrefs parse, and Greenhouse EU embed slugs are accepted, so these boards stop returning dead or missing jobs.
+
+### Hinweise
+- Deliberately NOT changed: the source registry counts and unrelated adapters; only these four board paths were corrected.
+
+
+## [1.271.17] — 2026-11-28
+
+### Behoben
+- **Added** deeper SmartRecruiters board coverage: the page-walk cap rose from 100 to 300 pages (parent #7346), so very large tenants are scanned further before truncation instead of silently ending early.
+
+### Hinweise
+- Deliberately NOT changed: every other source keeps its existing page cap — only SmartRecruiters follows parent #7346; no pagination shape, page size, or request settings were touched.
+
+
+## [1.271.16] — 2026-11-13
+
+### Neu
+
+- **rexx-systems — eine NEUE Scan-Quelle** (Rexx-Systems-Karriereseiten; Registry **141 = 136 EN + 5 RU · 136 Adapter**). Ein rexx-Portal läuft auf dem markengebundenen Host des Arbeitgebers (jobs.firma.de, karriere.firma.de — ein CNAME auf die rexx-Cloud), daher ist die Anbindung **nur mit explizitem Pin**: `provider: rexx` + `careers_url` in der portals.yml; nichts wird automatisch beansprucht. Der Durchlauf liest die `stellenangebote.html`-Liste (altes und neues Skin), paginiert nach der rohen Zeilenzahl, erkennt Wiederholungsseiten, liest Datumsangaben best-effort aus dem RSS-Feed, Deckel bei 200 Seiten, hält Teilresultate bei Fetch-Fehlern und markiert die Verkürzung (`page-cap` / `fetch-error` / `repeat-page`). Abdeckung 98,5 % Zeilen / 93,1 % Zweige — über der Schwelle, ohne Ausnahme. (CAR-270, Parent #6946)
+- **Lever-Gehalt** — die `salaryRange` eines Postings wird jetzt mit derselben Jahresisierungsbasis wie Ashby gelesen (40 h/Woche · 52 Wochen/Jahr): stündlich ×2080, täglich ×260, wöchentlich ×52, monatlich ×12, jährlich ×1; ein einseitiger Bereich ergänzt die fehlende Grenze aus der anderen, Grenzen werden geordnet, ein unbekanntes Intervall lässt das Gehalt leer (niemals geraten), die Währung wird normalisiert. Füllt die `comp`-Spalte der Pipeline für Lever-Boards. (CAR-271, Parent #6907/#6922)
+- **listingIdentity für workable und bamboohr** — Postings tragen die ATS-native Identität `{ats_provider, board_slug, posting_id}`, gebaut aus dem Widget-Shortcode / dem BambooHR-Tenant + der Stellen-id (#6966/#6955) — derselbe Vertrag wie SmartRecruiters/JOIN aus v1.271.13. Opaque-id-Regeln: kein Trimmen, keine_case-Faltung, Zahlen werden nie erzwungen, nicht-kanonische ids fallen auf die URL-Dedup zurück. (CAR-272/CAR-273)
+
+### Behoben
+
+- **avature-Durchlauf** (#6971): Links mit eigenem Schema (`javascript:`, `data:`, `mailto:`) werden verworfen — nur http(s) ist ein Stellen-Link; und die Stall-Prüfung unterscheidet eine wirklich leere Seite (Stopp), eine Seite, deren Links sämtlich verworfen wurden (weiter — das Offset hat sich bewegt, der Durchlauf geht on) und eine Wiederholungsseite (Stopp). Bisher beendete eine Karten-Seite mit lauter verworfenen Links den Durchlauf vorzeitig. (CAR-274)
+- **gupy-Vertraulichkeitsseiten** (#6892): Vertrauliche Karriereseiten werden jetzt zusätzlich über das Platzhalter-Logo von Gupy `confidencial_logo.png` und eine /confidencia/i-tenant-subdomain verworfen — der Such-Payload markiert sie nicht, ihre Namen sind freier Text. (CAR-275)
+
+### Hinweise
+
+- Nicht portiert aus dem Parent-Delta (32 Commits, `da28ef95..eaa74c4b`): die Marktschichten **Indien (modes/in/)** und **Österreich (modes/at/)** — Evaluierungs-Prompts des Parents, web-ui führt keine modes aus; der **Inbox-Tab des Dashboards** und die übrigen `web/`-Fixes — das Go-Dashboard/die Next-App des Parents, nicht dieses SPA; der **Throw bei Nicht-Board-Antworten von greenhouse/ashby/lever** (#6918) — web-ui wirft seit v1.242.0 über `_shape.mjs` bei einem malformed 200, upstream hat aufgeholt; die **seek_searches-Typo-Registrierung** (#6948) — web-ui hat keinen seek_searches-Leser; die **pracecz-Test-Wiederherstellung** (#6957) — web-ui hat keine pracecz-Quelle; evaluator/batch/latex/backup/updater/cv-facts-Fixes — Parent-CLI-Werkzeuge, die dieses Repository nicht ausführt.
+- Die Welle wurde von einem Schwarm aus 6 Agenten ausgeführt (einer pro Port-Einheit, disjunktes Datei-Eigentum, Worktrees + red→green), integriert in einem einzigen Orchestrator-Durchlauf über die gemeinsamen Registry/Gate-Dateien.
+
+## [1.271.15] — 2026-11-12
+
+### Behoben
+- **CAR-269 abgeschlossen: die Coverage-Schulden abgetragen und die Ausnahmen entfernt** — jede Datei, die zuvor von der pro-Datei-Coverage-Untergrenze ausgenommen war, misst jetzt real darüber: `jd-parse` 78,77 → 98,62 % Branches, `sources/talentlink` 85,49 → 100 %, `sources/tkms` → 100 %, `portals/adapters/tkms` 88,89 → 100 %, `_salary-text` 88,57 → 100 %, `posting-close` 92,94 → 100 %, `states` 95,65 → 100 % (verifiziert auf Node 22 und Node 20). Die Ausnahmeliste der Coverage-Baseline führt keine Produktquellen mehr. Strukturell tote Defensiv-Branches tragen `node:coverage ignore`-Marker mit Begründungen. (+39 Tests)
+
+### Hinweise
+- Bewusst NICHT geändert: keine Quellcodedatei wurde angerührt — die Welle besteht aus Tests plus drei Coverage-Ignore-Markern; Registry, Scan-Abläufe und Endpunkte verhalten sich exakt wie in v1.271.14.
+
+## [1.271.14] — 2026-11-12
+
+### Behoben
+- **Erneute Veröffentlichung von v1.271.13** — das v1.271.13-Tag wurde mitten im Deploy neu geschnitten (die Coverage-Ausnahme für `_salary-text.mjs` landete zwischen dem Tag und dem Deploy), was ein Race mit dem gecachten Tag des Production-Checkouts auslöste: Production blieb auf v1.271.12, während alle anderen Checks grün waren. Dieses Release trägt denselben Inhalt plus jene Ausnahme, geschnitten von einem Tag, den der Production-Checkout nie gecacht hat.
+
+### Hinweise
+- Bewusst NICHT geändert: nichts über die dokumentierten No-Ports von v1.271.13 hinaus (der Workable-Feed-Durchlauf, Google bereits auf Parität); Scan-Filterung und Dedup sowie die Registry-Zähler (140 = 135 EN + 5 RU · 135 Adapter) bleiben so, wie v1.271.13 sie ausgeliefert hat.
+
+## [1.271.13] — 2026-11-12
+
+### Neu
+- **Parent-Sync-Welle gegen career-ops upstream `d8b292df`** (88 Upstream-Commits seit dem letzten Fork-Sync; Fork gepusht als `da28ef95`, Divergenzen verteidigt): **Ashby** — ein eigenes 64-MB-Body-Limit für die Posting-API mit Embed-Listing-Fallback (#6674); **SmartRecruiters** — Opt-in `max_pages`-Erhöhungen (bei 100 gekappt) mit Pacing, Retries, Truncation-Warnungen und dem Page-Cap-Tag + republish-stabiler `listingIdentity` (#6799/#6936); **SuccessFactors** — ein Public-HTTPS-Host-Guard, Opt-in `max_pages`/`max_jobs`-Limits (400/10000), Truncation-Warnungen (#6697); **Amazon** — der Durchlauf ist an die gemeldete Trefferzahl gebunden, 100-Seiten-Limit, eine Kappung wird als `partial` markiert (#6938); **Join** — republish-stabile `listingIdentity` aus der Integer-Job-ID (#6950); **OracleCloud** — das Seitenbudget wird automatisch aus einem gemeldeten `TotalJobsCount` bemessen; **Darwinbox** — Host-Pin erweitert, kein unlesbares Total mehr zitiert; **Jobstreet/SEEK** — der API-Origin-Umzug zu `au.seek.com` mit Detail-Links über die Legacy-Hosts; **Platsbanken/TheHub/A16z/Arbeitnow/Greenhouse** — ID-Koercion, First-Page-Failures werden als `partial` markiert, ein `/offices`-Anreicherungslimit.
+- **Scanner-Grenzen**: pro Eintrag `max_response_mb` (receiver-preserving), die Umstellung der Workplace-Policy-Dedup weg von strikten Booleans (#6784), Tests, die festnageln, dass ein zeitlich begrenzter Scan die bereits gefundenen Rollen behält (#6779).
+- **Ein neuer gemeinsamer Gehaltstext-Helper** (`_salary-text.mjs`) — das Gehalts-Parsing des Parents (nordische und chinesische Formate) zur Wiederverwendung durch die Provider.
+
+### Behoben
+- **CodeQL-Welle**: ein toter Conditional und eine ungenutzte Match-Variable in `jd-parse.mjs` an der Quelle bereinigt; URL-förmige Test-Needles → exakte Zell-/Token-Vergleiche; ungenutzte Imports entfernt; eine Release-Manager-Variable, die vor ihrer Deklaration verwendet wurde (sie hätte den nächsten Swarm-Release zum Absturz gebracht), behoben.
+
+### Hinweise
+- Bewusst NICHT geändert: **Workable** (die Parent-Änderung lebt in dessen `scan-ats-full`-Feed-Durchlauf — ein dokumentierter No-Port), **Google** (bereits auf Parität), Scan-Filterung und Dedup, Registry-Zähler (unverändert 140 = 135 EN + 5 RU · 135 Adapter).
+
+
+## [1.271.12] — 2026-11-12
+
+### Behoben
+- **Die Mount-Zeit-Payloads der `#/scan`-Seite sind begrenzt** — die Perf-Sonde auf Prod hat die beiden Daten-Endpunkte der Suchseite bei 1,9 s / 3,77 MB (`/api/scan-results`) und 4,6 s / 2,97 MB (`/api/scan/reposts`) gemessen: Die Seite wartete pro Besuch ~6,5 s API-Zeit. Beides ist behoben, ohne zu ändern, was gerendert wird: Die `description` jeder Zeile wird jetzt serverseitig auf 4000 Zeichen begrenzt — exakt der Slice, den die SPA bereits anwendet, sodass die Zeilen byte-identisch gerendert werden, während die Übertragung keine Beschreibungen mehr enthält, die der Client ohnehin verwerfen würde; und das Repost-Clustering ist über mtime+size+window des Scan-Verlaufs memoisiert, sodass der teure Durchlauf einmal pro Verlaufsänderung läuft statt bei jedem Seiten-Mount. Die Perf-Sonde deckt jetzt auch die Endpunkte der Scan-Seite ab (`/api/scan-results`, `/api/scan/sources`, `/api/scan/reposts`, `/api/portals`), sodass Regressionen hier gemessen werden, statt anekdotisch zu bleiben. (+5 Tests, tests/scan-wire-weight.test.mjs)
+
+### Hinweise
+- Bewusst NICHT geändert: Der `/api/pipeline`-Endpunkt bleibt, wie er ist (die CAR-250-Designarbeit des Dateninhabers, ~1,9 s / 1,28 MB auf Prod, dokumentiert); Scan-Filterung, Dedup und der Repost-Erkennungsalgorithmus bleiben unberührt — es ändert sich nur, wo die Übertragung endet und wann die Berechnung erneut läuft.
+
+
+## [1.271.11] — 2026-11-12
+
+### Behoben
+- **Fix** — Liveness checker now recognizes Norwegian closure banners (#6788), so expired Norwegian postings stop reading as live and resurfacing in scans; new tests cover this plus scanner snapshot-safety cases (#6757, #6784, #6779).
+
+### Hinweise
+- Deliberately NOT changed: the hard/soft expiry tiering — a soft Norwegian banner still loses to a visible Apply button, and no new scan sources or filters were added.
+
+
+## [1.271.10] — 2026-11-12
+
+### Behoben
+- **Added** script-rendered JD rescue for evaluate/auto-pipeline: JSON-LD `JobPosting` and embedded-JD extraction (`jd-parse.mjs`), Cloudflare-challenge refusal in liveness, Bokmål ATS headings, and `positioning_band` scoring support.
+
+### Hinweise
+- Deliberately NOT changed: the network transport — JD prefetch has no browser/headed fallback; it rides the existing SSRF-safe `safeGet` fetch, whose DNS-pinned transport remains the egress guard.
+
+
+## [1.271.9] — 2026-11-12
+
+### Behoben
+- **Fix**: the oraclecloud scanner now pins the canonical entry host, so scans fetch only genuine Oracle Cloud careers boards — no stray or wrong-tenant oracle hosts — with tests locking the pin (#6635 fork parity).
+
+### Hinweise
+- Deliberately NOT changed: how per-company oraclecloud entries are configured in portals.yml — the change only tightens host validation, not scan filters, pagination, or any other provider.
+
+## [1.271.8] — 2026-11-12
+
+### Neu
+- **Talentlink**-Scan-Quelle (parent #6790, CAR-258) — Lumesse-TalentLink-Karriereseiten: der Tenant-Careers-Origin wird automatisch über Hosts der `*.talentlink.com`-Familie erkannt, `provider: talentlink` überschreibt die Erkennung; Registry **139 → 140 = 135 EN + 5 RU · 135 Adapter**; Zähler-Gates neu generiert.
+- **Google-Scan-Quelle: `max_pages`-Opt-in** (parent PR #6761, CAR-258): Paginierung über die erste Ergebnisseite hinaus, Opt-in pro Eintrag.
+
+### Behoben
+- Der Swarm-Orchestrator übernimmt veraltete Single-Flight-Locks, deren haltende PID tot ist (ein getöteter Orchestrator blockiert nicht mehr jeden nächsten Start), und der Entwicklungs-Prompt des Executors pinnt die exakte Linear-Issue-Identität (ein Diff zum falschen Issue ist ein automatischer Review-RETURN).
+
+### Hinweise
+- Bewusst NICHT geändert: Scan-Filterung, Scoring, portals.yml oder irgendeine Konfiguration der User-Layer. Die Changelog-Bodies der ×18 Lokalisierungen tragen für diese Version EN-identischen Text — abgedeckt durch die Übersetzung-ausstehend-Hinweise der Präambeln; ein Übersetzungs-Sweep ist Folgearbeit (CAR-269).
+
+## [1.271.7] — 2026-11-11
+
+### Behoben
+- **Added**: the Apple scan source now walks Apple's full careers board instead of only the newest page, so older-but-open roles surface in scans; expanded source tests lock in the new walk.
+
+### Hinweise
+- Deliberately NOT changed: scan filtering and dedup — full-board Apple rows still flow through the same title/location filters and dedup keys as every other source.
+
+## [1.271.6] — 2026-11-11
+
+### Behoben
+- **Added** scanner-wave parent-sync: repost detection folds regional title variants, scans re-admit seen postings after a recheck_after_days window, reverse-pipeline writes gain a lock, and HTML entities decode in attribute mode via a new shared entity table.
+
+### Hinweise
+- Deliberately NOT changed: scan filtering, scoring, portals.yml, or any user-layer configuration — this wave touches scanner internals and shared decoding only; existing scan history, snapshots and tracker data are untouched.
+
+## [1.271.5] — 2026-11-11
+
+### Neu
+
+- **Tes**-Scan-Quelle (parent #6685, CAR-257) — Lehrkräfte-Stellen aus UK und international (tes.com/jobs): ein board-weiter `provider: tes`-Eintrag, der den öffentlichen tRPC-Such-Endpoint durchläuft (50 pro Seite, Datumsreihenfolge, ID-Dedup), optionale Eintrags-Schlüssel `keywords`/`max_pages`, SSRF-Host-Pin + `redirect:'error'`, kanonische Truncation-Tags. Registry **138 → 139 = 134 EN + 5 RU · 134 Adapter**; Zähler-Gates aus der Live-Registry neu generiert; Hilfe §17 + CONTEXT.md-Zähler ×19 aktualisiert.
+
+### Behoben
+- **cryptocurrencyjobs** (parent #6746, CAR-257): die Ein-Satz-Teaser-Vorlage des Feeds wird nicht mehr als beschreibungsartiger Text ausgegeben — der Inhaltsfilter des en-scanners liest `description ?? snippet`, sodass der Teaser sonst JEDE Stelle vom Board geworfen hätte, wenn `content_filter.positive` gesetzt war.
+- **Drei Scan-Quellen** (CAR-265): startup-jobs stoppt nicht mehr an seiner Teaser-Auflistung, hackernews holt über den gemeinsamen HTTP-Kontext, und platsbanken meldet abgeschnittene Boards, statt lautlos früh zu enden.
+- **Swarm-Infrastruktur** (Release-Werkzeug): der Entwicklungs-Prompt des Executors pinnt jetzt die exakte Linear-Issue-Identität (ein Diff zum falschen Issue ist ein automatischer Review-RETURN — die CAR-258-Live-Regression), und der Orchestrator übernimmt ein veraltetes Single-Flight-Lock, dessen haltende PID tot ist, statt jeden nächsten Start abzubrechen.
+
+### Hinweise
+- Bewusst NICHT geändert: die Parent-Fixes für oraclecloud (#6690) und apple (#6452) wurden als seit v1.271.3 bereits vorhanden verifiziert (parent 298d2282 — kein Delta); die Karten-/Scan-Layout-Test-Änderungen in CAR-265 sind reine Test-Abdeckung; CAR-258/262/263/264/266/267/268 bleiben für die nächsten Swarm-Zyklen eingeplant.
+
+## [1.271.4] — 2026-11-10
+
+### Behoben
+- **CodeQL alert wave closed at source (6 alerts)**: 2 high file-system-race patterns removed by review (`tests/robots-check.test.mjs` unused origin+import, `tests/sources-turbohire.test.mjs` unused import), `GET /api/pipeline` now rate-limited, a provably-true conjunct dropped in adp-workforcenow, URL-substring assertions switched to anchored regexes in posting-close tests.
+
+### Hinweise
+- Deliberately NOT changed: product behavior — every fix is lint/security-hygiene; tests 8126 unchanged.
+
+
+## [1.271.3] — 2026-11-10
+
+### Behoben
+- **Parent-sync wave (career-ops @ 298d2282): 3 new scan providers — TurboHire, ADP Recruiting Management (myjobs), generic sitemap boards (#6712, #6678, #6631)** — registry 135 → 138 (133 EN + 5 RU): sources + adapters + CI-isolated suites; count gates regenerated from the live registry.
+- **Provider-fix wave:** jobicy walks the whole feed with geo/industry/tag filters (#6612); workday reads the true board size ignoring a slice's own applied facets (#6672); adp-workforcenow propagates careers_url lang (#6679); applicantpro reads the close day from the tenant's validThrough shape (#6716); mokahr reads tenants the old robots.txt rule skipped (#6726); computrabajo sends the newest-first sort on every path (#6739); apple keeps the country on a location (#6452); dover/oraclecloud/platsbanken diff-level parity.
+- **Scanner wave:** partly-read boards report `partial` instead of `reachable` (#6636); boards failed on a transient error retry once after the sweep (#6675); a posting's close date is kept and shown in the pipeline (#6597); uppercase ISO codes match case-sensitively in location lists (#6616); robots-check ported with its suite.
+
+### Hinweise
+- Deliberately NOT changed: /api/pipeline payload; the telegram providers (ADR-0002 fork divergences defended — Unicode LOCATIONISH_RE kept, telegram.mjs kept despite upstream deletion); community-asks / update-system / robots-policy rule 6 (parent-side, no web-ui counterpart).
+
+
+
+
+## [1.271.2] — 2026-11-08
+
+### Behoben
+- **Die Pipeline-Sektion von /api/map/jobs auf die neuesten 1000 Zeilen begrenzt (CAR-250)** — der Tracker-Schlankmacher aus v1.271.1 nahm ~300 KB weg, aber die Post-Fix-Sonde maß weiterhin 4.4 MB: das echte Gewicht ist eine langlebige pipeline.md, deren Zeilen alle durch `parsePipelineRows` in die Payload fließen (eine prod-große Datei sammelt tausende veraltete Zeilen). Die Pipeline-Sektion liefert jetzt standardmäßig die neuesten 1000 Zeilen (der frischeste Eingang — der Scanner hängt hinten an), meldet die wahre Zahl in `pipelineTotal`, und `?pipeline=all` stellt jede Zeile wieder her. Die `titleFit`-Berechnung pro Zeile läuft jetzt nur über die ausgelieferte Sektion.
+
+### Hinweise
+- Der Karten-Client zeichnet Pins und sucht innerhalb der geladenen Liste, der nützliche Satz ist also der aktuelle Eingang; die Pipeline-Ansicht (`#/pipeline`) bleibt die Oberfläche für die Arbeit mit der vollen Historie und wird bewusst NICHT geändert.
+- Einen veralteten Pipeline-Eingang zu leeren bleibt eine Operator-Aufgabe (das Bulk-Discard von pipeline v2); die Begrenzung ist die Absicherung auf App-Seite, KEINE Datenänderung.
+
+## [1.271.1] — 2026-11-07
+
+### Behoben
+- **/api/map/jobs standardmäßig schlank (CAR-249)** — der Endpoint war der schwerste Seitenaufruf auf Prod (4.6 MB, gemessen vom perf probe): geparste Tracker-Zeilen schleppten lange Notes-Zellen und rohe Markdown-Spalten Report/PDF mit, die die Kartenansicht nie liest. Die Payload projiziert jede Tracker-Zeile jetzt auf die 11 Felder, die die Karte konsumiert (num/company/role/status/score/scoreNum/url/href/location/workplace/reportPath — Notes werden vor der Projektion serverseitig in `workplace` eingefaltet); `?full=1` stellt alle geparsten Spalten für jeden Konsumenten wieder her, der sie braucht. Pipeline-Zeilen waren bereits schlank und bleiben unverändert.
+
+### Hinweise
+- Bewusst NICHT geändert: /api/pipeline (1.2 MB) — ihre Zeilen sind der Arbeitssatz der Pipeline-Inbox-Ansicht und werden vollständig konsumiert; eine schlanke Projektion dort ist eine separate Entscheidung.
+
+## [1.271.0] — 2026-11-07
+
+### Neu
+
+- **Karriereaufgaben-Kanban (`#/tasks`, Gruppe Entwicklung)** — ein persönliches Aufgaben-Board neben dem Bewerbungs-Tracker, in Kanban-Form im Flow-Stil: drei Spalten (Backlog / In Arbeit / Fertig) mit Live-Zählern, Karten tragen einen Prioritätspunkt (hoch/normal/niedrig) und bis zu 8 Tag-Chips; ZIEHEN zwischen Spalten ist die Statusänderung (ein kanonisches `PUT /api/tasks/:id`, optimistisch mit Revert + Toast bei Fehlschlag); Tastatur auf einer fokussierten Karte (←/→ verschiebt, Enter öffnet das Modal); auf Mobil <900px Verschieben über einen Status-Select pro Karte; das «+» jeder Spalte legt direkt dort an; das Detail-Modal bearbeitet Titel/Notizen/Priorität/Tags und löscht hinter einem Confirm; alles persistiert sofort in `data/career-tasks.json` (User-Layer, `withFileLock` + atomares Schreiben, alle Mutationen rate-limitiert). 24 i18n-Schlüssel ×19; die Hilfe §27 erhält einen Abschnitt «Karriereaufgaben-Board» ×19 (H3 131 → 132); README ×19 dokumentiert das Board.
+
+### Behoben
+
+- **CodeQL-Welle 22** — der unverankerte Assertion-Regex in der HireHive-Suite wurde zu einer simplen `includes`-Prüfung; der tote `if (absolute)`-Wrapper in Avature (jeder Pfad durch den relativen Zweig löst auf oder fährt fort) entpackt; der ungenutzte `existsSync`-Import (auto-pipeline) und der ungenutzte `entryUrl`-Helper (aldi-nord) entfernt; die Report-/jd-Archivierungs-Schreibvorgänge (#777/#778/#779/#755) als das ERFORDERLICHE Archivierungsdesign des Parents dokumentiert — bereinigter + größenbegrenzter Inhalt, deterministische Pfade (nach dem Merge mit Begründung abgelehnt).
+- **README-Banner-Kette** — der EN-Lead steckte bei v1.269.2 fest (die ×18 Spiegel waren aktuell); jetzt auf den Release-Lead gedreht, mit der echten Previous-Kette.
+- **Prod-Latenz-Observability** — remote-qa erhält einen `perf`-Dispatch: `scripts/remote-qa/perf-probe.mjs` (5 gemessene Runden pro Hot-Endpoint, Mediane von TTFB/total/bytes, exit 1 bei einem SLOW-Endpoint >2000 ms) läuft aus der Produktionsumgebung, in der die Auth-Secrets leben.
+
+### Hinweise
+
+- Das Aufgaben-Board kommt mit unangetastetem Tracker-Trichter — zwei Boards, zwei Datensätze: Bewerbungen bleiben kanonisch (`data/applications.md`), persönliche Aufgaben leben in `data/career-tasks.json`; keine schreibt in die andere.
+- Das Board liest und schreibt NUR in seinem eigenen Speicher; keine LLM-Aufrufe, keine Kopplung an den Scan.
+
+## [1.270.0] — 2026-11-07
+
+### Neu
+
+- **Sechs neue Scan-Quellen (Registry 135 = 130 EN + 5 RU · 130 adapters)** — **ALDI Nord** (Einzel-Unternehmens-Provider, mandantenspezifische Detailseiten, vollständige Stopp-Grund-Mechanik), **HiBob** (Tenant-Boards `<tenant>.careers.hibob.com`, eine einzige Stellen-API-Anfrage), **HireHive** (Stellen-API v2 von `<tenant>.hirehive.com`; Ausfälle späterer Seiten behalten Teilergebnisse gemäß dem House-Vertrag), **Factorial** (Karriereseiten von Tenants auf der Factorial-Domänenfamilie, aus der CSP abgeleitete Allowlist, mandantenübergreifendes Domain-Matching), **Polymer** (Careers-API-Durchlauf; RAW-Längen-Stopp + eine deckende Zähler-Absicherung, damit das lügende `total` eines Demo-Tenants ein echtes Board nicht beendet), **Remote** (das eigene ATS von apply.remote.com; `closed`/keine-Bewerbungen-mehr-Zeilen fallen heraus, während nie gesehene Status niemals herausfallen — und Regionscodes werden beibehalten UND ausgeschrieben, sodass entweder Vokabular auf einen Standortfilter passt).
+- **Der Scanner liest ganze Boards**: Consider läuft durch seinen gesamten Katalog über das eigene `meta.sequence` des Boards, mit Retry pro Seite und einer harten Obergrenzen-Warnung (die erste Seite mit ~10 Stellen war der ganze Scan); ein rein länderbasierter Standortfilter akzeptiert jetzt weltweit-Labels (`worldwide`, `remote (worldwide)`), ohne eine Städte-Liste zu erweitern; ein portals.yml-Eintrag kann sein Anfrage-Timeout per `timeout_ms` anheben; `CAREER_OPS_HTTP_TIMEOUT_MS` wird pro Anfrage gelesen, also funktioniert das Setzen in `.env` nach dem Boot; die Scan-Concurrency ist konfigurierbar (`CAREER_OPS_SCAN_CONCURRENCY` / `CAREER_OPS_SCAN_HOST_CONCURRENCY`, Defaults unverändert 32/10).
+- **Die Telegram-strict-Quelle lernt Parsing der realen Welt** — Habr-Career-Vakanz-Links (nur `/vacancies/<id>` ist eine Vakanz; Profile, Listen und Suchen lehnen ab), vier positionale Arbeitgeber-Formen (`Employer ищет …`, `Title в Employer`, `Employer is a …` in der zweiten Zeile, Arbeitgeber nach dem Gehalt) mit Ablehnungsregeln für Rolle/Sektor/Abteilung/Format/Person/Ort-Erfassungen, und die Agentur-Formulierung, die den Auftraggeber verschweigt («название компании-заказчика не раскрыто»), wirft den Post weg.
+- **Stellenbeschreibungen erreichen den Inhaltsfilter auf sechs weiteren Boards** — RemoteOK, Remotive, We Work Remotely, Working Nomads, Jobspresso (der volle Post, nicht der WordPress-Auszug) und Arbeitnow tragen nun eine Beschreibung; NoDesk-Titel dekodieren das doppelt escapete Ampersand; Jobicy dekodiert HTML-Entities, bevor eine Zeile als leer gilt.
+
+### Behoben
+
+- **Avature** akzeptiert Query-Style-Links `/JobDetail?jobId=` und Karten, deren `article`-Klasse nicht die führende ist (Deloitte USI); **Arbeitsagentur** hält Referenznummern mit Schrägstrich von Anfang bis Ende funktionsfähig (die ausgehende URL encodiert doppelt, das Liveness-Glied dekodiert einmal und vergleicht die echte refnr); **Getro** warnt, wenn `getro_max_pages` ein Board vorzeitig abschneidet — und schweigt, wenn das Board tatsächlich endete.
+- **Beitragenden-Liste** — goldbillka stieß zu den ×19 READMEs, ta/vi erhielten die Avatar-Karten, Release-Badges aktualisiert.
+
+### Hinweise
+
+- Die Board-Body-Cap-Fallbacks, die der Parent hinzugefügt hat, haben kein web-ui-Gegenstück: Der Transport dieses Scanners hat keine Body-Größen-Obergrenze (Lesevorgänge sind durch das Anfragen-Budget begrenzt, nie durch einen Größenfehler) — dokumentierter No-Port.
+- Der Verify-Portals-Sonden-Timeout-Fix ist ein No-Port: Die Health-Oberfläche sondiert `careers_url`-Seiten, keine ATS-Board-APIs.
+- Telegram strict behält sein Unicode-Grenzen-`LOCATIONISH_RE` — die Fork-Divergenz bleibt intakt.
+
+## [1.269.2] — 2026-11-07
+
+### Behoben
+
+- **Gleichzeitige Report-Saves überschreiben sich nicht mehr gegenseitig (Review-Follow-up)** — der Report-Save ist in `server/lib/report-save.mjs::saveReportExclusive` gezogen: der ERSTE Versuch UND der Epoch-Suffix-Dedup-Pfad sind BEIDE kernel-exklusiv (`wx`); zwei gleichzeitige Pipelines, die denselben Slug speichern, bekommen jede ihre eigene Datei und ihren eigenen Namen zurück (der alte Fallback-Schreibvorgang war ein schlichtes `w` und konnte einen Epoch-Suffix-Report überschreiben). Der Race-Vertrag ist jetzt BEHAVIORAL bewiesen (frischer Write / nie-clobber / unterschiedliche Slugs / 512-KB-Grenze) statt Quelltext-Strings zu pinnen.
+- **Die manuelle Report-Save-Route schließt ihr Check-then-Write-Fenster** — `POST /api/reports` ohne `overwrite` schreibt jetzt exklusiv (`wx`) und liefert dasselbe 409 auf einem Slug, der unterwegs auftaucht; Semantik unverändert (Suite grün).
+- **README-Banner-Kette** — der «Latest release»-Block des EN-Readmes kündigte noch v1.268.0 an (die ×18 Spiegel waren aktuell; die EN-Source-of-Truth war im v1.269.0/1-Fan-out untergegangen). Jetzt v1.269.1 als Lead + v1.269.0 als Previous, gemäß der Banner-Konvention.
+
+### Hinweise
+
+- Das `jds/`-Capture-Schreiben ändert sich NICHT: sein epoch-suffigierter Name ist von der Konstruktion her kollisionsfrei, und der Sanitize+Bound-Inhaltsvertrag (CodeQL #755) ist bereits in v1.268.1 gelandet.
+- Testzahl 7699 → **7704** (+5: die behavioral Report-Save-Suite).
+
+## [1.269.1] — 2026-11-07
+
+### Neu
+
+- **Help ×19: Kanban-Funnel + detaillierte Statistiken** — beide v1.269.0-Features sind jetzt in jedem Help-Bundle dokumentiert (§11 Tracker «Kanban-Funnel-Board»: Tabelle/Funnel-Toggle, optimistischer Drag + Revert, Tastatur, Notizen/Interview-Modal; §26 Statistics «Detaillierte Statistiken»: Währungsselektor, Periodenfenster, Suche + AND-Facetten, vier Charts, Drill-down); das H3-Paritäts-Gate 129 → **131**.
+- **Live-Verifikation (CAR-239)** — evaluate-locale-parity + evaluate-repeatability laufen LIVE gegen das echte Korpus/den echten Provider (openrouter/deepseek-v3.2): Streuung über 19 Locales **0.0** (Gate ≤ 0.5), Wiederholungs-Streuung intra-Locale **0.0 ×3** (Gate ≤ 0.2), Scoring-Cache-Treffer 27/28 Aufrufe, ~34k gecachte Tokens, ≈$0.006/eval warm. Zahlen: docs/sdd/specs/2026-11-07-live-eval-numbers.md.
+
+### Behoben
+
+- **Prod-Latenz-Rest (CAR-236)** — die SPA hört auf, bei jeder Navigation jede Tracker-Zeile zu verschicken: EINE gemeinsame Tracker-Lesung pro Mount (tracker/pipeline/stats machten je 2–3 Aufrufe), die Tabelle paginiert serverseitig (`?page&pageSize=200&status` — 250 Seed-Zeilen: Seite 1 = 200, Seite 2 = 50), das Funnel-Board behält EINE Alles-Zeilen-Lesung pro Mount, und die Funnel-/Stufen-Zähler fahren im Whole-History-`funnel`-Payload des Servers mit.
+- **tracker-v2 Playwright-Umlabelung** — die Suite pinnte das «Kanban»-Tab-Label von vor CAR-237; aktualisiert auf den ausgelieferten «Воронка/Funnel»-Kontrakt.
+
+### Hinweise
+
+- Die Text-/Score-/Commute-Filter der Tracker-Tabelle bleiben clientseitig INNERHALB der aktuellen Seite (unveränderter Scope); die Whole-History-Zahlen kommen aus dem `funnel`-Payload des Servers.
+- Die H3-Gates der Help-Bundles wurden angehoben (129 → 131) — die Zahl ist der festgenadelte Kontrakt, kein weiches Ziel.
+
+## [1.269.0] — 2026-11-06
+
+### Neu
+
+- **Kanban-Funnel-Board (CAR-237)** — `#/tracker` bekommt eine «Воронка»-Ansicht: Spalten = kanonische Status, Karten lassen sich zwischen den Spalten ziehen (HTML5 DnD + Tastatur ←/→ + mobiler Status-Select), jeder Zug ist ein kanonisches `POST /api/tracker/status`; ein Modal pro Karte bewahrt Notizen und Interview-Zeitpunkt (geschrieben in die Notes-Zelle). Der Mechanismus wurde von Fighter90/flow abgeschaut (optimistischer Zug + Revert, Drop-Umriss, keyboard-first). Die Tabellenansicht bleibt als zweiter Tab.
+- **Detaillierte Statistiken (CAR-247)** — «Детали»-Tab auf `#/stats`: Anzeige-Währungsselektor (USD→EUR/RUB/GBP/CNY-Umrechnung wird von jeder Zahl und jeder Chart-Achse respektiert), Periodenselektor (Monat/Quartal/Jahr/alles), Textsuche + AND-kombinierbare Facetten-Chips (Land/Status/Quelle mit Zählern), vier Charts (Gehalt min–med–max nach Land, Status-Funnel, Monatsdynamik, Top-Unternehmen), sortierbarer Drill-down in die Reports.
+- **Report-Tiefe wiederhergestellt (CAR-245)** — die ≤5-Sätze-Render-Deckelung ersetzt durch einen verankerten Boden (≥3 substanzielle Bullets pro Block, 1500–2500 Wörter); der Server hängt jedem gespeicherten Report die Sektion `## Job Description (archived verbatim)` an (Parent-Kontrakt); eine Thin-Body-Warnung feuert unter 2500 Zeichen.
+- **cvstart.org Hero-Video** — der Landing-Hero trägt ein stummes, gelooptes Video-Underlay (Schwarm im aixle-Stil), dunkles Overlay schmilzt in die bestehende Palette (keine neuen Farbtöne), Fade-in + Scroll-Reveal-Animationen, statisches Poster als Fallback auf Mobile/reduced-motion.
+- **Perf-Sonde** — `scripts/remote-qa/perf-probe.mjs` (TTFB/total/bytes × 8 Hot Paths, Verdict pro Endpoint).
+
+### Behoben
+
+- **Prod-Seiten-Latenz (CAR-236)** — mtime-basierte Caches auf den heißen Lesepfaden: der map/jobs-Index liest keinen JD-Capture mehr komplett (1.5-KB-Köpfe, Dir-Stat-Memo), das Tracker-Parsing wird pro Dateiversion gecacht (2–4× pro Navigation → 1), die Report-Datei-Auflösung ist memoisiert, `/api/dashboard` liest die Slim-Form der Reports; `/api/reports?fields=slim` verfügbar.
+- **check-dist 2×h1** — das `# Changelog`-H1 des EN-Masters sitzt unter dem README-artigen Lead und rutschte auf Seite 1 des Site-Spiegels (ein zweites `<h1>` neben dem eigenen, seitdem der Lead vorangestellt wurde); die doppelte Titelzeile fällt beim Spiegel-Zusammensetzen weg.
+- **Rennfreie Report-Erstellung (CodeQL #752)** — das Report-Speichern des Auto-Pipelines nutzt das exklusive `wx`-Flag: ein paralleler Pipeline kann kein existsSync-then-write-TOCTOU mehr einschleusen; EEXIST fällt in den Dedup-Pfad mit Epoch-Suffix.
+- **Nachlauf der CodeQL-Säuberung** — jds/- und Report-Schreibvorgänge als die REQUIRED-Archivierungskonstruktion des Parents dokumentiert (sanitisierter + größenbegrenzter Inhalt, deterministische Pfade mit Epoch-Suffix); Notiz-Level-unbenutzte Variablen aufgeräumt.
+
+### Hinweise
+
+- Der Kanban-Funnel kommt mit der Tabellenansicht unangetastet als voreingestellte Alternative — umschalten über den neuen «Воронка | Таблица»-Toggle (persistiert).
+- Statistik-Details aggregieren clientseitig über die bestehenden Endpoints (keine neuen Routen); unbekannte Anzeige-Währungen fallen auf USD zurück.
+- Migrations-Runner (v1.268.1) bleiben mit dry-run als Default — apply bleibt eine Owner-Aktion.
 
 ## [1.268.1] — 2026-11-06
 

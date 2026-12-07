@@ -1,10 +1,438 @@
 # Nhật ký thay đổi (Tiếng Việt)
 
 > Nhật ký này nay chứa đầy đủ lịch sử các bản phát hành. Các mục phát hành trước khi có bản địa hóa tiếng Việt (v1.254.0) xuất hiện bên dưới bằng bản gốc tiếng Anh — bản dịch còn đang chờ; bản chính thức là [🇬🇧 CHANGELOG.md](CHANGELOG.md).
+> _Các mục từ [1.271.3] đang chờ dịch — bản gốc tiếng Anh bên dưới._
 
-Bản dịch: [🇬🇧 English](CHANGELOG.md) · [🇪🇸 Español](CHANGELOG.es.md) · [🇧🇷 Português](CHANGELOG.pt-BR.md) · [🇰🇷 한국어](CHANGELOG.ko-KR.md) · [🇯🇵 日本語](CHANGELOG.ja.md) · [🇷🇺 Русский](CHANGELOG.ru.md) · [🇨🇳 简体中文](CHANGELOG.zh-CN.md) · [🇹🇼 繁體中文](CHANGELOG.zh-TW.md) · [🇫🇷 Français](CHANGELOG.fr.md) · [🇵🇱 Polski](CHANGELOG.pl.md) · [🇺🇦 Українська](CHANGELOG.uk.md) · [🇩🇰 Dansk](CHANGELOG.da.md) · [🇸🇦 العربية](CHANGELOG.ar.md) · [🇩🇪 Deutsch](CHANGELOG.de.md) · [🇮🇹 Italiano](CHANGELOG.it.md) · [🇹🇷 Türkçe](CHANGELOG.tr.md) · [🇮🇳 हिन्दी](CHANGELOG.hi.md) · [🇱🇰 தமிழ்](CHANGELOG.ta.md)
+## [1.271.35] — 2026-12-07
+
+### Đã sửa
+- **Đã gỡ bỏ**: tiếng Ukraina (uk) đã được gỡ khỏi toàn bộ dự án — ứng dụng (bộ chọn ngôn ngữ, từ điển, hướng dẫn trợ giúp, ngôn ngữ trả lời của LLM), trang cvstart.org (không còn trang /uk/, hreflang hay mục sitemap), README.uk.md và CHANGELOG.uk.md cùng các liên kết bản dịch trong mọi README và CHANGELOG, và wiki. Dự án giờ có 18 ngôn ngữ.
+
+### Ghi chú
+- Trình duyệt đặt tiếng Ukraina hoặc lựa chọn `uk` đã lưu giờ mở bằng tiếng Anh. Các báo cáo hiện có dùng cách đánh số khối tiếng Ukraina (А–Ж, «Оцінка») vẫn được đọc đúng.
+- Cố ý KHÔNG thay đổi: các mục CHANGELOG cũ và cách xử lý quốc gia/địa điểm Vương quốc Anh (`UK`).
+
+
+## [1.271.34] — 2026-12-06
+
+### Đã sửa
+- **Fix**: `GET /api/scan-results` no longer re-parses and re-annotates the whole `data/last-scan.json` on every call — the served snapshot is memoized on the mtime+size of `last-scan.json` and `profile.yml`. Concurrent scan/map mounts during Remote QA had pushed the production viewer past its V8 heap limit (systemd restart, 502 meanwhile).
+- **Fix**: the swarm cycle log copies every character of a prod-probe verdict (status, error text, answered version) from a constant alphabet, never from the network answer — CodeQL `js/http-to-file-access` #829/#830 closed.
+- **Site & README**: a video overview section (RU page → Russian video, every other locale → English) opens in the existing popup; the READMEs link the new overview video instead of the retired preview.
+
+### Ghi chú
+- Deliberately NOT changed: the scan payload shape, paging and the 4000-row cap; other heavy endpoints (pipeline, reports, tracker) are untouched in this patch.
+
+
+## [1.271.33] — 2026-12-05
+
+### Đã sửa
+- **Fix**: a reviewer timeout in the swarm is no longer treated as approval — an unreviewed change can no longer proceed to release without a verdict (as CAR-366 did).
+
+### Ghi chú
+- Deliberately NOT changed: the reviewer's own criteria and prompts, and the manual (non-swarm) ship train — only how the orchestrator handles a timed-out review.
+
+
+## [1.271.32] — 2026-12-05
+
+### Đã sửa
+- **Fix**: the swarm orchestrator no longer launches remote QA while production is still settling after a deploy, which produced 502s on every route; it now waits for the server to stabilise first.
+
+### Ghi chú
+- Deliberately NOT changed: the deploy workflow and the remote QA checks themselves; only the moment the orchestrator starts remote QA moved.
+
+
+## [1.271.31] — 2026-12-05
+
+### Đã sửa
+- **Added** trajectory graders to the workflow evals: `changed_paths` catches out-of-scope files and forbidden edits (user data, guard modules, workflows); `command_seen` requires each narrow test to run as `node --test <file>`, so a green gate cannot hide an undisciplined run.
+
+### Ghi chú
+- Deliberately NOT changed: product code and the swarm orchestrator — the graders live in the eval harness only, and a live session is graded through `--trajectory <record.json>` on `node evals/workflow/run.mjs`.
+
+
+## [1.271.30] — 2026-12-05
+
+### Đã sửa
+- **Fix** — the swarm orchestrator now cleans up worktrees and branches once a release is done, so finished work no longer piles up as endless stale worktrees and leftover branches in the repository.
+
+### Ghi chú
+- Deliberately NOT changed: nothing is removed before a release is finished — in-flight task worktrees and branches are left alone, and pre-release behaviour stays as it was.
+
+
+## [1.271.29] — 2026-12-05
+
+### Đã sửa
+- **Changed**: the swarm reviewer role now asks for counterexamples, provable findings and a check for tests bent to pass, so review findings can be verified; the orchestrator, README and tests were updated to match.
+
+### Ghi chú
+- Deliberately NOT changed: the other swarm role prompts; this change touches only the reviewer role, the orchestrator, its README and tests.
+
+
+## [1.271.28] — 2026-12-05
+
+### Đã sửa
+- **Added**: a round progress journal at `.swarm/progress.md`, written by the swarm orchestrator between executor rounds, so the run leaves a readable record of its progress instead of console output alone.
+
+### Ghi chú
+- Deliberately NOT changed: how executor rounds themselves are dispatched (worktrees, branches, gates) and the Linear status flow; the journal only records progress and is not a new gate.
+
+
+## [1.271.27] — 2026-12-05
+
+### Đã sửa
+- **Fix**: the swarm cycle now runs in an isolated worktree, and a guard between phases checks that HEAD is still the task branch, so no phase can quietly run against the wrong branch.
+
+### Ghi chú
+- Deliberately NOT changed: the other role prompts (only the executor's is updated) and the application code itself — this is swarm tooling only, with no new dependency.
+
+
+## [1.271.26] — 2026-12-05
+
+### Đã sửa
+- **Fix**: Greenhouse postings now give `content_filter` the full job text, office data is covered as well, and a `descriptions-omitted` marker plus clearer scan-summary wording shows when descriptions were left out.
+
+### Ghi chú
+- Deliberately NOT changed: the `content_filter` matching rules themselves; only the job text Greenhouse hands to the filter.
+
+
+## [1.271.25] — 2026-12-04
+
+### Đã sửa
+- **Fix** — Rippling postings spanning multiple offices now fold into one row (all locations kept) and carry the country in their location, so multi-site roles no longer fragment into separate scan rows.
+
+### Ghi chú
+- Deliberately NOT changed: other scan sources — this folds only the Rippling board's multi-location rows; scanner-wide location handling stays untouched.
+
+
+## [1.271.24] — 2026-12-04
+
+### Đã sửa
+- **Added** full-feed walking for the Teamtailor source: boards with more than 100 vacancies are now scanned completely, with locations, Remote markers and labels parsed into each job row.
+
+### Ghi chú
+- Deliberately NOT changed: the `tracked_companies` entry format in portals.yml — existing Teamtailor entries keep working without any user edits.
+
+
+## [1.271.23] — 2026-12-04
+
+### Đã sửa
+- **Added**: per-entry `title_filter` for tracked companies, a server-side workplace filter in the scan pipeline, and Washington DC location matching — filtering is no longer one-size-fits-all across all sources.
+
+### Ghi chú
+- Deliberately NOT changed: the global filter semantics — entries in `portals.yml` without their own `title_filter` keep the existing global behavior, with no defaults added.
+
+
+## [1.271.22] — 2026-12-04
+
+### Đã sửa
+- **Fix** — Repost detection now enforces a minimum span between listings and skips aggregator sources, closing pre-range drift that flagged unchanged jobs as reposts in scan history.
+
+### Ghi chú
+- Deliberately NOT changed: aggregator boards themselves — they remain scan sources; only repost clustering skips them, and the duplicate-URL dedup key logic is untouched.
+
+
+## [1.271.21] — 2026-12-03
+
+### Đã sửa
+- **Fix** Hardened the scanner transport: board-cache keys now include request headers, the private-address guard recognizes IPv6 transition forms, and Cloudflare-challenge pages fail loudly instead of parsing as empty boards.
+
+### Ghi chú
+- Deliberately NOT changed: per-source fetch logic and cache eviction behavior — only cache keying, private-range validation and challenge detection were touched.
+
+
+## [1.271.20] — 2026-11-29
+
+### Đã sửa
+- **Fix** — HTML stripping in `routes/auto-pipeline` and `routes/pipeline` could go quadratic on large input; new linear helpers in `html-to-text.mjs` replace it, and `cv-voice`/`jd-parse` now share them, so long job posts no longer stall the request.
+
+### Ghi chú
+- Deliberately NOT changed: the strip semantics themselves — output text, sanitizer rules and route contracts stay byte-compatible, so no i18n string or caller had to move; only the internal algorithm changed.
+
+
+## [1.271.19] — 2026-11-29
+
+### Đã sửa
+- **Fix** Lever, LandingJobs, RemoteOK, Remote.com and Recruitee now read workplace type (`workplaceType`) and salary more reliably, so scan rows from these five boards show where the job is done and what they pay; RemoteOK rows whose repaired title comes out empty are dropped (parent #7008, #7765, #7202, #7660, #7605, #7495).
+
+### Ghi chú
+- Deliberately NOT changed: the adapters behind these five sources, the source registry counts and the scan UI; the change is in the five source parsers and their tests only.
+
+
+## [1.271.18] — 2026-11-29
+
+### Đã sửa
+- **Fix** jobstreet Philippines now links to real posting paths, workable `/j/` URLs resolve, softgarden hrefs parse, and Greenhouse EU embed slugs are accepted, so these boards stop returning dead or missing jobs.
+
+### Ghi chú
+- Deliberately NOT changed: the source registry counts and unrelated adapters; only these four board paths were corrected.
+
+
+## [1.271.17] — 2026-11-28
+
+### Đã sửa
+- **Added** deeper SmartRecruiters board coverage: the page-walk cap rose from 100 to 300 pages (parent #7346), so very large tenants are scanned further before truncation instead of silently ending early.
+
+### Ghi chú
+- Deliberately NOT changed: every other source keeps its existing page cap — only SmartRecruiters follows parent #7346; no pagination shape, page size, or request settings were touched.
+
+
+## [1.271.16] — 2026-11-13
+
+### Đã thêm
+
+- **rexx-systems — một nguồn quét MỚI** (các trang nghề nghiệp Rexx Systems; đăng ký **141 = 136 EN + 5 RU · 136 adapter**). Một cổng rexx sống trên host thương hiệu của nhà tuyển dụng (jobs.congty.com, karriere.congty.de — một CNAME lên đám mây rexx), vì vậy kết nối **chỉ với ghim tường minh**: `provider: rexx` + `careers_url` trong portals.yml; không có gì tự nhận. Việc đi lại đọc danh sách `stellenangebote.html` (cả skin cũ và mới), phân trang theo số hàng thô, phát hiện trang lặp lại, đọc ngày từ nguồn RSS best-effort, trần 200 trang, giữ kết quả một phần khi lỗi tải và đánh dấu việc cắt ngắn (`page-cap` / `fetch-error` / `repeat-page`). Độ phủ 98,5 % dòng / 93,1 % nhánh — trên ngưỡng, không miễn trừ. (CAR-270, cha #6946)
+- **Lương Lever** — `salaryRange` của bài đăng giờ được đọc vào lương của vị trí với quy năm hóa theo cơ sở Ashby (40 giờ/tuần · 52 tuần/năm): theo giờ ×2080, theo ngày ×260, theo tuần ×52, theo tháng ×12, theo năm ×1; khoảng một phía lấy giới hạn còn thiếu từ phía kia, các giới hạn được sắp thứ tự, một khoảng không biết để lương trống (không bao giờ đoán), tiền tệ được chuẩn hóa. Điền cột `comp` của pipeline cho các bảng Lever. (CAR-271, cha #6907/#6922)
+- **listingIdentity cho workable và bamboohr** — các bài đăng mang định danh gốc của ATS `{ats_provider, board_slug, posting_id}` được dựng từ shortcode của widget / tenant BambooHR + id vị trí (#6966/#6955) — cùng hợp đồng với SmartRecruiters/JOIN của v1.271.13. Quy tắc id mờ: không cắt khoảng trắng, không gấp trường hợp, số không bao giờ bị ép kiểu, id không chính quy về khử trùng lặp theo URL. (CAR-272/CAR-273)
+
+### Đã sửa
+
+- **Việc đi lại avature** (#6971): các liên kết mang giao thức riêng (`javascript:`, `data:`, `mailto:`) bị loại bỏ — chỉ http(s) là liên kết vị trí; và kiểm tra kẹt giờ phân biệt một trang thực sự trống (dừng), một trang mà tất cả liên kết đã bị loại (tiến — offset đã di chuyển, việc đi lại tiếp tục) và một trang lặp lại (dừng). Trước đây, một trang thẻ với tất cả liên kết bị loại kết thúc việc đi lại sớm. (CAR-274)
+- **Các trang bảo mật gupy** (#6892): các trang nghề nghiệp bảo mật nay cũng bị loại bằng logo giữ chỗ của Gupy `confidencial_logo.png` và một subdomain tenant khớp /confidencia/i — tải trọng tìm kiếm không đánh dấu chúng và tên của chúng là văn bản tự do. (CAR-275)
+
+### Ghi chú
+
+- Không port từ phần thay đổi của cha (32 commit, `da28ef95..eaa74c4b`): các tầng thị trường **Ấn Độ (modes/in/)** và **Áo (modes/at/)** — các prompt đánh giá của cha, web-ui không chạy modes; **tab Inbox của bảng điều khiển** và các sửa `web/` khác — bảng điều khiển Go / ứng dụng Next của cha, không phải SPA này; **throw khi phản hồi không phải bảng của greenhouse/ashby/lever** (#6918) — web-ui đã throw trên một 200 dị dạng qua `_shape.mjs` từ v1.242.0, thượng nguồn đã theo kịp; **đăng ký lỗi chính tả seek_searches** (#6948) — web-ui không có trình đọc seek_searches; **khôi phục kiểm thử pracecz** (#6957) — web-ui không có nguồn pracecz; các sửa evaluator/batch/latex/backup/updater/cv-facts — công cụ CLI của cha mà kho này không chạy.
+- Đợt này được thực hiện bởi bầy đàn 6 agent (một agent cho mỗi đơn vị port, quyền sở hữu tệp rời rạc, worktree + red→green), được tích hợp trong một lượt điều phối duy nhất trên các tệp chung đăng ký/gate.
+
+## [1.271.15] — 2026-11-12
+
+### Đã sửa
+- **CAR-269 đóng lại: trả hết nợ độ bao phủ và gỡ các khoản miễn trừ** — mọi file từng được miễn khỏi sàn độ bao phủ theo từng file nay đo thực sự vượt sàn: `jd-parse` 78.77 → 98.62 % nhánh, `sources/talentlink` 85.49 → 100 %, `sources/tkms` → 100 %, `portals/adapters/tkms` 88.89 → 100 %, `_salary-text` 88.57 → 100 %, `posting-close` 92.94 → 100 %, `states` 95.65 → 100 % (đã xác minh trên Node 22 và Node 20). Danh sách miễn trừ của coverage-baseline không còn chứa bất kỳ mã nguồn sản phẩm nào. Các nhánh phòng thủ đã chết về mặt cấu trúc mang các marker `node:coverage ignore` kèm lý do. (+39 test)
+
+### Ghi chú
+- Cố ý KHÔNG thay đổi: không đụng đến logic của bất kỳ file nguồn nào — đợt này chỉ là các test cộng thêm ba marker coverage-ignore; registry, luồng quét và các endpoint hoạt động y hệt như v1.271.14.
+
+## [1.271.14] — 2026-11-12
+
+### Đã sửa
+- **Tái phát hành v1.271.13** — tag v1.271.13 được cắt lại giữa chừng trong lúc deploy (miễn trừ coverage cho `_salary-text.mjs` được đưa vào giữa tag và deploy), gây đua với tag mà production checkout có trong cache: production ở lại v1.271.12 trong khi mọi kiểm tra khác đều xanh. Bản phát hành này mang nội dung y hệt cộng thêm đợt miễn trừ đó, cắt từ một tag mà production checkout chưa từng cache.
+
+### Ghi chú
+- Deliberately NOT changed: không có gì vượt quá các no-port đã được ghi trong tài liệu của v1.271.13 (feed walker của Workable, Google đã đạt đối chiếu); lọc quét và dedup, số đếm registry (140 = 135 EN + 5 RU · 135 adapters) giữ nguyên như v1.271.13 đã phát hành.
+
+## [1.271.13] — 2026-11-12
+
+### Đã thêm
+- **Đợt parent-sync đối chiếu với career-ops upstream `d8b292df`** (88 upstream commit kể từ lần sync gần nhất của fork; fork được đẩy lên với mã `da28ef95`, các điểm khác biệt được bảo vệ): **Ashby** — trần thân 64 MB riêng cho body của posting API kèm fallback qua embed-listing (#6674); **SmartRecruiters** — mức `max_pages` opt-in (kẹp tại 100) với pacing, retries, cảnh báo cắt ngắn và thẻ chạm-trần trang + `listingIdentity` ổn định qua republish (#6799/#6936); **SuccessFactors** — bộ chặn host public-https, các trần opt-in `max_pages`/`max_jobs` (400/10000), cảnh báo cắt ngắn (#6697); **Amazon** — lượt duyệt bị giới hạn theo số hits báo cáo, trần 100 trang, phần bị cắt bởi trần được đánh dấu partial (#6938); **Join** — `listingIdentity` ổn định qua republish suy từ job id dạng số nguyên (#6950); **OracleCloud** — ngân sách trang tự định cỡ theo `TotalJobsCount` báo cáo; **Darwinbox** — ghim host được nới rộng, không trích tổng số khi chưa đọc; **Jobstreet/SEEK** — bước chuyển gốc API sang `au.seek.com` kèm link chi tiết trên host cũ; **Platsbanken/TheHub/A16z/Arbeitnow/Greenhouse** — ép kiểu id, đánh dấu partial khi trang đầu lỗi, trần cho việc làm giàu `/offices`.
+- **Các giới hạn scanner**: `max_response_mb` theo từng mục (giữ nguyên receiver), công tắc dedup workplace-policy chuyển khỏi booleans nghiêm ngặt (#6784), các test chốt rằng một scan có giới hạn thời gian vẫn giữ những vai trò đã tìm thấy (#6779).
+- **Một helper salary-text dùng chung mới** (`_salary-text.mjs`) — phần phân tích lương của parent (định dạng Nordic và Trung Quốc) để tái sử dụng cho provider.
+
+### Đã sửa
+- **Đợt CodeQL**: một conditional chết và một biến match không dùng trong `jd-parse.mjs` được dọn tại nguồn; các needle test dạng URL → khớp cell/token chính xác; bỏ các import không dùng; sửa một biến release-manager bị dùng trước khi khai báo (điều này sẽ làm đổ vỡ lần phát hành kế tiếp của swarm).
+
+### Ghi chú
+- Deliberately NOT changed: **Workable** (thay đổi của parent nằm trong feed walker `scan-ats-full` của nó — no-port đã được ghi trong tài liệu), **Google** (đã đạt đối chiếu), lọc quét và dedup, số đếm registry (140 = 135 EN + 5 RU · 135 adapters không đổi).
+
+
+## [1.271.12] — 2026-11-12
+
+### Đã sửa
+- **Các payload khi mount của trang `#/scan` đã bị giới hạn** — perf probe trên prod đo hai data endpoint của trang tìm kiếm ở mức 1.9 s / 3.77 MB (`/api/scan-results`) và 4.6 s / 2.97 MB (`/api/scan/reposts`): trang phải chờ ~6.5 s thời gian API cho mỗi lần truy cập. Cả hai đều được sửa mà không đổi những gì được hiển thị: `description` của mỗi dòng giờ bị giới hạn 4000 ký tự phía server — đúng phần cắt mà SPA vốn đã áp dụng, nên các dòng render giống hệt từng byte trong khi đường truyền không còn chở những phần mô tả mà client sẽ vứt bỏ; và việc gom cụm repost được memoized theo mtime+size+window của lịch sử quét, nên lượt tính toán tốn kém chỉ chạy một lần cho mỗi lần lịch sử thay đổi thay vì trên mỗi lần mount trang. perf probe giờ cũng bao phủ các endpoint của trang quét (`/api/scan-results`, `/api/scan/sources`, `/api/scan/reposts`, `/api/portals`), nên hồi quy ở đây được đo lường chứ không phải chuyện kể. (+5 tests, tests/scan-wire-weight.test.mjs)
+
+### Ghi chú
+- Deliberately NOT changed: endpoint `/api/pipeline` vẫn giữ nguyên (công việc thiết kế data-owner CAR-250, ~1.9 s / 1.28 MB trên prod, đã được ghi trong tài liệu); lọc quét (scan filtering), dedup và thuật toán phát hiện repost không bị đụng tới — chỉ có chỗ đường truyền dừng lại và lúc phép tính chạy lại là thay đổi.
+
+
+## [1.271.11] — 2026-11-12
+
+### Đã sửa
+- **Fix** — Liveness checker now recognizes Norwegian closure banners (#6788), so expired Norwegian postings stop reading as live and resurfacing in scans; new tests cover this plus scanner snapshot-safety cases (#6757, #6784, #6779).
+
+### Ghi chú
+- Deliberately NOT changed: the hard/soft expiry tiering — a soft Norwegian banner still loses to a visible Apply button, and no new scan sources or filters were added.
+
+
+## [1.271.10] — 2026-11-12
+
+### Đã sửa
+- **Added** script-rendered JD rescue for evaluate/auto-pipeline: JSON-LD `JobPosting` and embedded-JD extraction (`jd-parse.mjs`), Cloudflare-challenge refusal in liveness, Bokmål ATS headings, and `positioning_band` scoring support.
+
+### Ghi chú
+- Deliberately NOT changed: the network transport — JD prefetch has no browser/headed fallback; it rides the existing SSRF-safe `safeGet` fetch, whose DNS-pinned transport remains the egress guard.
+
+
+## [1.271.9] — 2026-11-12
+
+### Đã sửa
+- **Fix**: the oraclecloud scanner now pins the canonical entry host, so scans fetch only genuine Oracle Cloud careers boards — no stray or wrong-tenant oracle hosts — with tests locking the pin (#6635 fork parity).
+
+### Ghi chú
+- Deliberately NOT changed: how per-company oraclecloud entries are configured in portals.yml — the change only tightens host validation, not scan filters, pagination, or any other provider.
+
+## [1.271.8] — 2026-11-12
+
+### Đã thêm
+- Nguồn quét **Talentlink** (parent #6790, CAR-258) — các career site Lumesse TalentLink: origin careers của tenant tự nhận diện từ các host thuộc họ `*.talentlink.com`, mục `provider: talentlink` ghi đè; Registry **139 → 140 = 135 EN + 5 RU · 135 adapters**; các count gate được tái sinh.
+- **`max_pages` opt-in của nguồn quét Google** (parent PR #6761, CAR-258): phân trang vượt qua trang kết quả đầu tiên, opt-in theo từng mục.
+
+### Đã sửa
+- Orchestrator swarm tiếp quản các lock single-flight cũ có PID holder đã chết (orchestrator bị kill không còn làm kẹt mọi lần khởi chạy tiếp theo), và prompt develop của executor chốt đúng định danh issue Linear (diff sai issue sẽ bị review RETURN tự động).
+
+### Ghi chú
+- Deliberately NOT changed: lọc quét (scan filtering), chấm điểm (scoring), portals.yml, hay bất kỳ cấu hình lớp người dùng nào. Nội dung changelog ×18 locale của bản phát hành này mang văn bản trùng khớp EN — được phần ghi chú "đang chờ dịch" ở lời tựa bao gồm; đợt dịch hàng loạt là việc tiếp theo (CAR-269).
+
+## [1.271.7] — 2026-11-11
+
+### Đã sửa
+- **Added**: the Apple scan source now walks Apple's full careers board instead of only the newest page, so older-but-open roles surface in scans; expanded source tests lock in the new walk.
+
+### Ghi chú
+- Deliberately NOT changed: scan filtering and dedup — full-board Apple rows still flow through the same title/location filters and dedup keys as every other source.
+
+## [1.271.6] — 2026-11-11
+
+### Đã sửa
+- **Added** scanner-wave parent-sync: repost detection folds regional title variants, scans re-admit seen postings after a recheck_after_days window, reverse-pipeline writes gain a lock, and HTML entities decode in attribute mode via a new shared entity table.
+
+### Ghi chú
+- Deliberately NOT changed: scan filtering, scoring, portals.yml, or any user-layer configuration — this wave touches scanner internals and shared decoding only; existing scan history, snapshots and tracker data are untouched.
+
+## [1.271.5] — 2026-11-11
+
+### Đã thêm
+- Nguồn quét **Tes** (parent #6685, CAR-257) — việc làm giảng dạy ở Anh và quốc tế (tes.com/jobs): mục `provider: tes` toàn board duyệt endpoint tìm kiếm tRPC công khai (50 tin/trang, theo thứ tự ngày, dedup theo id), các khóa mục tùy chọn `keywords`/`max_pages`, ghim host SSRF + `redirect:'error'`, thẻ cắt ngắn chuẩn. Registry **138 → 139 = 134 EN + 5 RU · 134 adapters**; các count gate được tái sinh từ registry trực tiếp; số đếm trong help §17 + CONTEXT.md cập nhật ×19.
+
+### Đã sửa
+- **cryptocurrencyjobs** (parent #6746, CAR-257): mẫu tóm tắt một câu của feed không còn được phát ra như văn bản kiểu mô tả — bộ lọc nội dung của en-scanner đọc `description ?? snippet`, nên tóm tắt đó sẽ làm rơi MỌI tin đăng khỏi board với người dùng có đặt `content_filter.positive`.
+- **Ba nguồn quét** (CAR-265): startup-jobs không còn dừng ở listing tóm tắt, hackernews lấy dữ liệu qua ngữ cảnh HTTP dùng chung, và platsbanken báo board bị cắt ngắn thay vì kết thúc sớm một cách âm thầm.
+- **Hạ tầng swarm** (công cụ phát hành): prompt develop của executor giờ chốt đúng định danh issue Linear (diff sai issue sẽ bị review RETURN tự động — regression thực địa của CAR-258), và orchestrator tiếp quản lock single-flight cũ có PID holder đã chết thay vì hủy mọi lần khởi chạy tiếp theo.
+
+### Ghi chú
+- Deliberately NOT changed: các bản sửa parent oraclecloud (#6690) và apple (#6452) được xác nhận đã có sẵn từ v1.271.3 (parent 298d2282 — không có delta); các sửa map/scan-layout trong CAR-265 chỉ là coverage thuần test; CAR-258/262/263/264/266/267/268 vẫn nằm trong hàng đợi cho các chu kỳ swarm tiếp theo.
+
+## [1.271.4] — 2026-11-10
+
+### Fixed
+- **CodeQL alert wave closed at source (6 alerts)**: 2 high file-system-race patterns removed by review (`tests/robots-check.test.mjs` unused origin+import, `tests/sources-turbohire.test.mjs` unused import), `GET /api/pipeline` now rate-limited, a provably-true conjunct dropped in adp-workforcenow, URL-substring assertions switched to anchored regexes in posting-close tests.
+
+### Ghi chú
+- Deliberately NOT changed: product behavior — every fix is lint/security-hygiene; tests 8126 unchanged.
+
+
+## [1.271.3] — 2026-11-10
+
+### Đã sửa
+- **Parent-sync wave (career-ops @ 298d2282): 3 new scan providers — TurboHire, ADP Recruiting Management (myjobs), generic sitemap boards (#6712, #6678, #6631)** — registry 135 → 138 (133 EN + 5 RU): sources + adapters + CI-isolated suites; count gates regenerated from the live registry.
+- **Provider-fix wave:** jobicy walks the whole feed with geo/industry/tag filters (#6612); workday reads the true board size ignoring a slice's own applied facets (#6672); adp-workforcenow propagates careers_url lang (#6679); applicantpro reads the close day from the tenant's validThrough shape (#6716); mokahr reads tenants the old robots.txt rule skipped (#6726); computrabajo sends the newest-first sort on every path (#6739); apple keeps the country on a location (#6452); dover/oraclecloud/platsbanken diff-level parity.
+- **Scanner wave:** partly-read boards report `partial` instead of `reachable` (#6636); boards failed on a transient error retry once after the sweep (#6675); a posting's close date is kept and shown in the pipeline (#6597); uppercase ISO codes match case-sensitively in location lists (#6616); robots-check ported with its suite.
+
+### Ghi chú
+- Deliberately NOT changed: /api/pipeline payload; the telegram providers (ADR-0002 fork divergences defended — Unicode LOCATIONISH_RE kept, telegram.mjs kept despite upstream deletion); community-asks / update-system / robots-policy rule 6 (parent-side, no web-ui counterpart).
+
+
+
+Bản dịch: [🇬🇧 English](CHANGELOG.md) · [🇪🇸 Español](CHANGELOG.es.md) · [🇧🇷 Português](CHANGELOG.pt-BR.md) · [🇰🇷 한국어](CHANGELOG.ko-KR.md) · [🇯🇵 日本語](CHANGELOG.ja.md) · [🇷🇺 Русский](CHANGELOG.ru.md) · [🇨🇳 简体中文](CHANGELOG.zh-CN.md) · [🇹🇼 繁體中文](CHANGELOG.zh-TW.md) · [🇫🇷 Français](CHANGELOG.fr.md) · [🇵🇱 Polski](CHANGELOG.pl.md) · [🇩🇰 Dansk](CHANGELOG.da.md) · [🇸🇦 العربية](CHANGELOG.ar.md) · [🇩🇪 Deutsch](CHANGELOG.de.md) · [🇮🇹 Italiano](CHANGELOG.it.md) · [🇹🇷 Türkçe](CHANGELOG.tr.md) · [🇮🇳 हिन्दी](CHANGELOG.hi.md) · [🇱🇰 தமிழ்](CHANGELOG.ta.md)
 
 ---
+
+
+## [1.271.2] — 2026-11-08
+
+### Đã sửa
+- **Phần pipeline của /api/map/jobs được giới hạn ở 1000 dòng mới nhất (CAR-250)** — slim tracker của v1.271.1 đã bỏ ~300 KB, nhưng probe sau bản vá vẫn đo 4.4 MB: trọng lượng thật là một pipeline.md sống lâu, mọi dòng của nó đều chảy qua `parsePipelineRows` vào payload (một file cỡ prod tích lũy hàng nghìn dòng cũ). Phần pipeline giờ mặc định gửi 1000 dòng mới nhất (hộp thư mới nhất — scanner nối vào cuối), số lượng thật được báo trong `pipelineTotal`, và `?pipeline=all` khôi phục mọi dòng. Phép tính `titleFit` theo từng dòng giờ chỉ chạy trên phần được gửi.
+
+### Ghi chú
+- Client bản đồ vẽ pin và tìm kiếm trong danh sách đã lấy về, nên tập hữu ích chính là hộp thư gần đây; view pipeline (`#/pipeline`) là bề mặt làm việc với toàn bộ lịch sử và cố ý KHÔNG thay đổi.
+- Dọn rỗng một pipeline cũ vẫn là việc của người vận hành (bulk discard của pipeline v2); giới hạn này là lớp bảo vệ phía app, KHÔNG phải thay đổi dữ liệu.
+
+## [1.271.1] — 2026-11-07
+
+### Đã sửa
+- **/api/map/jobs slim theo mặc định (CAR-249)** — endpoint này từng là lần nạp trang nặng nhất trên prod (4.6 MB do perf probe đo): các dòng tracker đã parse mang theo ô Notes dài và cột Report/PDF markdown thô mà bản đồ không bao giờ đọc. Payload giờ chiếu mỗi dòng tracker xuống 11 trường mà bản đồ tiêu thụ (num/company/role/status/score/scoreNum/url/href/location/workplace/reportPath — ghi chú được gộp phía server vào `workplace` trước khi chiếu); `?full=1` khôi phục mọi cột đã parse cho bất kỳ consumer nào cần. Các dòng pipeline vốn đã slim và không đổi.
+
+### Ghi chú
+- Cố ý KHÔNG thay đổi: /api/pipeline (1.2 MB) — các dòng của nó là tập làm việc của view hộp thư pipeline và được tiêu thụ trọn vẹn; chiếu slim ở đó là một quyết định riêng.
+
+## [1.271.0] — 2026-11-07
+
+### Đã thêm
+
+- **Kanban nhiệm vụ sự nghiệp (`#/tasks`, nhóm Phát triển)** — một bảng nhiệm vụ cá nhân bên cạnh tracker ứng tuyển, theo hình kanban phong cách flow: ba cột (Backlog / Đang làm / Hoàn thành) với số đếm trực tiếp, thẻ mang chấm ưu tiên (cao/thường/thấp) và tối đa 8 chip tag; KÉO giữa các cột chính là thay đổi trạng thái (một `PUT /api/tasks/:id` chuẩn tắc, tối ưu — thất bại thì hoàn tác + toast); bàn phím trên thẻ đang focus (←/→ di chuyển, Enter mở modal); trên mobile <900px di chuyển qua select trạng thái cho từng thẻ; «+» của mỗi cột tạo trực tiếp vào cột đó; modal chi tiết sửa tiêu đề/ghi chú/ưu tiên/tag và xóa sau xác nhận; mọi thứ được lưu ngay vào `data/career-tasks.json` (lớp người dùng, `withFileLock` + ghi nguyên tử, mọi thay đổi đều rate-limit). 24 khóa i18n ×19; trợ giúp §27 có thêm mục «Bảng nhiệm vụ sự nghiệp» ×19 (H3 131 → 132); README ×19 tài liệu hóa bảng.
+
+### Đã sửa
+
+- **Đợt CodeQL 22** — regex assertion không neo trong bộ HireHive trở thành kiểm tra `includes` thuần túy; wrapper chết `if (absolute)` của Avature (mọi đường qua nhánh tương đối đều phân giải hoặc tiếp tục) được gỡ bỏ; import `existsSync` không dùng (auto-pipeline) và helper `entryUrl` không dùng (aldi-nord) bị loại; các ghi lưu trữ báo cáo/jd (#777/#778/#779/#755) được ghi nhận là thiết kế lưu trữ BẮT BUỘC của dự án cha — nội dung đã vệ sinh + giới hạn kích thước, đường dẫn tất định (bị gạt với lý do sau merge).
+- **Chuỗi banner README** — lead EN đã kẹt ở v1.269.2 (×18 mirror thì cập nhật); nay xoay sang lead bản phát hành với chuỗi bản trước đúng thực tế.
+- **Quan sát được độ trễ trên prod** — remote-qa có thêm dispatch `perf`: `scripts/remote-qa/perf-probe.mjs` (5 vòng đo cho mỗi endpoint nóng, trung vị TTFB/total/bytes, exit 1 khi endpoint SLOW >2000 ms) chạy từ môi trường production — nơi sinh sống các auth secret.
+
+### Ghi chú
+
+- Bảng nhiệm vụ đi kèm với phễu của tracker không bị đụng tới — hai bảng, hai bộ dữ liệu: ứng tuyển vẫn là chuẩn tắc (`data/applications.md`), nhiệm vụ cá nhân sống trong `data/career-tasks.json`; không bên nào ghi vào bên kia.
+- Bảng chỉ đọc và ghi vào kho của riêng nó; không gọi LLM, không liên kết với scan.
+
+## [1.270.0] — 2026-11-07
+
+### Đã thêm
+
+- **Sáu nguồn scan mới (registry 135 = 130 EN + 5 RU · 130 adapters)** — **ALDI Nord** (provider một-công-ty, trang chi tiết theo tenant, cơ-chế-lý-do-dừng đầy đủ), **HiBob** (board theo tenant `<tenant>.careers.hibob.com`, một-lần-gọi-API-job-ad), **HireHive** (API jobs v2 của `<tenant>.hirehive.com`; lỗi trang sau giữ kết quả-một-phần theo hợp-đồng-nhà), **Factorial** (site career của tenant trên họ-domain-factorial, allowlist suy-ra-từ-CSP, khớp-tenant-xuyên-domain), **Polymer** (đi-bộ-careers-API; dừng-theo-độ-dài-RAW + chặn-theo-số-đếm-che-kín để `total` nói-dối của tenant demo không kết thúc một board thật), **Remote** (ATS riêng của apply.remote.com; dòng `closed`/không-nhận-hồ-sơ bị bỏ, còn trạng thái chưa-từng-thấy thì không-bao-giờ-bị-bỏ — và mã-vùng vừa được giữ vừa được viết-ra-thành-từ, để cả hai vốn-từ nào cũng khớp bộ-lọc-địa-điểm).
+- **Scanner đọc cả board**: Consider đi qua toàn-bộ-catalog của nó theo `meta.sequence` riêng của board, với retry-theo-trang và cảnh-báo-giới-hạn-cứng (trang đầu ~10 posting trước đây là toàn-bộ-lượt-scan); bộ-lọc-địa-điểm chỉ-quốc-gia nay chấp nhận nhãn-toàn-cầu (`worldwide`, `remote (worldwide)`) mà không mở-rộng-danh-sách-thành-phố; một entry portals.yml có thể nâng thời-gian-chờ-yêu-cầu bằng `timeout_ms`; `CAREER_OPS_HTTP_TIMEOUT_MS` được đọc theo từng yêu cầu, nên đặt trong `.env` sau-khi-boot vẫn có-hiệu-lực; độ-concurrent-của-scan cấu-hình được (`CAREER_OPS_SCAN_CONCURRENCY` / `CAREER_OPS_SCAN_HOST_CONCURRENCY`, mặc-định giữ-nguyên 32/10).
+- **Nguồn Telegram strict học cách phân-tích thế-giới-thực** — link vacancy Habr Career (chỉ `/vacancies/<id>` là vacancy; profile, danh-sách và tìm-kiếm đều-từ-chối), bốn dạng employer theo-vị-trí (`Employer ищет …`, `Title в Employer`, `Employer is a …` ở dòng thứ-hai, employer sau-lương) kèm quy-tắc-từ-chối cho các-chép vai-trò/ngành/phòng/định-dạng/người/nơi, và câu-nói agency giấu-chủ-hàng («название компании-заказчика не раскрыто») loại-bỏ bài-post.
+- **Mô-tả-job chạm tới bộ-lọc-nội-dung ở sáu board nữa** — RemoteOK, Remotive, We Work Remotely, Working Nomads, Jobspresso (toàn-bộ-post, không-phải đoạn-trích-WordPress) và Arbeitnow giờ mang mô-tả; tiêu-đề NoDesk decode dấu-& bị-escape-hai-lần; Jobicy decode HTML-entity trước-khi-tuyên-bố-hàng-trống.
+
+### Đã sửa
+
+- **Avature** chấp-nhận link dạng-truy-vấn `/JobDetail?jobId=` và card có class `article` không-đứng-đầu (Deloitte USI); **Arbeitsagentur** giữ số-tham-chiếu chứa dấu-/-vẫn-chạy-suốt (URL đi-ra encode-hai-lần, mắt-xích liveness decode-một-lần rồi so-với refnr thật); **Getro** cảnh-báo khi `getro_max_pages` cắt-ngắn board — và im-lặng khi board thực-sự đã-kết-thúc.
+- **Danh-sách-contributor** — goldbillka gia-nhập ×19 README, ta/vi có-card-avatar, badge-release được cập-nhật.
+
+### Ghi chú
+
+- Các fallback giới-hạn-thân-board mà parent thêm vào không có-bản-đối-ứng-trong-web-ui: transport của scanner này không có giới-hạn-kích-thước-thân (việc-đọc bị chặn bởi ngân-sách-yêu-cầu, không-bao-giờ bởi lỗi-kích-thước) — no-port đã-ghi-chú.
+- Sửa-thời-gian-chờ-sonde của verify-portals là một no-port: mặt-health thăm-dò trang `careers_url`, không-phải API-board-ATS.
+- Telegram strict giữ `LOCATIONISH_RE` biên-Unicode của nó — sự-phân-kỳ-của-fork vẫn-nguyên-vẹn.
+
+## [1.269.2] — 2026-11-07
+
+### Đã sửa
+
+- **Các lần lưu báo cáo đồng thời không còn ghi đè lẫn nhau (tiếp nối review)** — việc lưu báo cáo chuyển sang `server/lib/report-save.mjs::saveReportExclusive`: lần thử ĐẦU TIÊN và đường loại trùng lặp với hậu tố epoch ĐỀU độc quyền ở mức kernel (`wx`); hai pipeline đồng thời lưu cùng một slug thì mỗi bên nhận lại tệp và tên riêng của mình (kiểu ghi dự phòng cũ chỉ là `w` thường và có thể ghi đè một báo cáo có hậu tố epoch). Hợp đồng race giờ được chứng minh THEO HÀNH VI (ghi mới / không-bao-giờ-ghi-đè / slug khác nhau / giới hạn 512 KB) thay vì ghim chuỗi trong mã nguồn.
+- **Route lưu báo cáo thủ công đóng cửa sổ check-then-write của nó** — `POST /api/reports` không có `overwrite` giờ ghi độc quyền (`wx`) và trả đúng 409 trên slug xuất hiện giữa đường; ngữ nghĩa không đổi (suite xanh).
+- **Chuỗi banner README** — khối «Latest release» của README EN vẫn công bố v1.268.0 (×18 bản phản chiếu đều cập nhật; nguồn chân lý EN bị bỏ sót trong fan-out v1.269.0/1). Giờ là v1.269.1 dẫn đầu + v1.269.0 làm bản trước, theo quy ước banner.
+
+### Ghi chú
+
+- Kiểu ghi capture `jds/` KHÔNG đổi: tên có hậu tố epoch vốn không va chạm do cấu trúc, và hợp đồng nội dung sanitize+giới hạn (CodeQL #755) đã hạ cánh từ v1.268.1.
+- Số lượng test 7699 → **7704** (+5: suite lưu báo cáo theo hành vi).
+
+## [1.269.1] — 2026-11-07
+
+### Đã thêm
+
+- **Help ×19: phễu kanban + thống kê chi tiết** — cả hai tính năng của v1.269.0 nay đã được ghi lại trong mọi gói trợ giúp (§11 Tracker «Bảng kanban phễu»: toggle bảng/phễu, kéo lạc quan + hoàn tác, bàn phím, modal ghi chú/phỏng vấn; §26 Statistics «Thống kê chi tiết»: bộ chọn tiền tệ, các cửa sổ kỳ, tìm kiếm + facet AND, bốn biểu đồ, drill-down); cổng tương thích H3 129 → **131**.
+- **Xác minh trực tiếp (CAR-239)** — evaluate-locale-parity + evaluate-repeatability chạy TRỰC TIẾP trên corpus/provider thật (openrouter/deepseek-v3.2): độ lan tỏa qua 19 locale **0.0** (gate ≤ 0.5), độ lan tỏa lặp trong từng locale **0.0 ×3** (gate ≤ 0.2), cache chấm điểm trúng 27/28 lần gọi, ~34k token được cache, ≈$0.006/eval khi nóng. Số liệu: docs/sdd/specs/2026-11-07-live-eval-numbers.md.
+
+### Đã sửa
+
+- **Đuôi độ trễ prod (CAR-236)** — SPA ngừng chở từng dòng tracker qua mỗi lần điều hướng: MỘT lần đọc tracker chia sẻ mỗi mount (tracker/pipeline/stats từng gọi 2–3 lần mỗi cái), bảng phân trang phía máy chủ (`?page&pageSize=200&status` — 250 dòng gieo sẵn: trang 1 = 200, trang 2 = 50), bảng phễu giữ MỘT lần đọc mọi dòng mỗi mount, các con số phễu/giai đoạn đi theo payload `funnel` toàn bộ lịch sử của máy chủ.
+- **Gắn lại nhãn Playwright của tracker-v2** — bộ test từng ghim nhãn tab «Kanban» trước CAR-237; đã cập nhật sang hợp đồng «Воронка/Funnel» đã giao.
+
+### Ghi chú
+
+- Các bộ lọc văn bản/điểm/commute của bảng tracker vẫn phía client TRONG trang hiện tại (phạm vi không đổi); số liệu toàn bộ lịch sử đến từ payload `funnel` của máy chủ.
+- Các cổng H3 của gói trợ giúp được nâng lên (129 → 131) — con số này là hợp đồng đã ghim, không phải mục tiêu mềm.
+
+## [1.269.0] — 2026-11-06
+
+### Đã thêm
+
+- **Bảng kanban phễu (CAR-237)** — `#/tracker` có thêm chế độ xem «Воронка»: cột = các trạng thái chính tắc, thẻ được kéo giữa các cột (HTML5 DnD + bàn phím ←/→ + select trạng thái trên di động), mỗi lần di chuyển là một `POST /api/tracker/status` chính tắc; modal theo từng thẻ giữ ghi chú và giờ phỏng vấn (ghi vào ô Notes). Cơ chế được nghiên cứu từ Fighter90/flow (di chuyển lạc quan + hoàn tác, viền khi thả, keyboard-first). Chế độ xem bảng vẫn là tab thứ hai.
+- **Thống kê chi tiết (CAR-247)** — tab «Детали» trên `#/stats`: bộ chọn tiền tệ hiển thị (quy đổi USD→EUR/RUB/GBP/CNY được mọi con số và trục biểu đồ tôn trọng), bộ chọn kỳ (tháng/quý/năm/tất cả), tìm kiếm văn bản + chip facet kết hợp được bằng AND (quốc gia/trạng thái/nguồn với số đếm), bốn biểu đồ (lương min–med–max theo quốc gia, phễu trạng thái, động lực theo tháng, công ty hàng đầu), drill-down sắp xếp được vào các báo cáo.
+- **Khôi phục chiều sâu báo cáo (CAR-245)** — trần ≤5 câu trong render được thay bằng sàn neo (≥3 đầu mũi có nội dung mỗi khối, 1500–2500 từ); máy chủ thêm mục `## Job Description (archived verbatim)` vào mọi báo cáo đã lưu (hợp đồng của cha); cảnh báo thân mảnh kích hoạt dưới 2500 ký tự.
+- **Video hero trên cvstart.org** — hero của landing mang lớp đệm video lặp im lặng (bầy theo kiểu aixle), tan vào bảng màu hiện có qua overlay tối (không thêm tông mới), hoạt ảnh fade-in + scroll-reveal, poster tĩnh dự phòng trên di động/reduced-motion.
+- **Đầu dò perf** — `scripts/remote-qa/perf-probe.mjs` (TTFB/total/bytes × 8 đường nóng, phán quyết theo endpoint).
+
+### Đã sửa
+
+- **Độ trễ trang trên prod (CAR-236)** — các cache khóa theo mtime trên đường đọc nóng: chỉ mục map/jobs không còn đọc trọn từng capture JD (đầu 1.5 KB, memo stat thư mục), parse tracker được cache theo phiên bản tệp (2–4× mỗi lần điều hướng → 1), việc dò tệp báo cáo được memoize, `/api/dashboard` đọc dạng báo cáo slim; có `/api/reports?fields=slim`.
+- **check-dist 2×h1** — H1 `# Changelog` của master EN nằm dưới lead kiểu README và lọt vào trang 1 của mirror trang web (một `<h1>` thứ hai cạnh h1 của trang kể từ khi lead được đặt trước); dòng tiêu đề trùng bị bỏ lúc lắp mirror.
+- **Tạo báo cáo không đua (CodeQL #752)** — việc lưu báo cáo của auto-pipeline dùng cờ độc quyền `wx`: một pipeline chạy song song không còn chèn được TOCTOU existsSync-then-write; EEXIST rơi vào đường dedup với hậu kỳ epoch.
+- **Đuôi càn quét CodeQL** — các ghi vào jds/ và báo cáo được tài liệu hóa là thiết kế lưu trữ REQUIRED của cha (nội dung đã làm sạch + chặn kích thước, đường tất định với hậu kỳ epoch); các biến không dùng cấp ghi chú được dọn.
+
+### Ghi chú
+
+- Phễu kanban ra mắt với chế độ xem bảng nguyên vẹn như phương án mặc định-ưu tiên — chuyển qua toggle mới «Воронка | Таблица» (được lưu).
+- Thống kê chi tiết tổng hợp phía client trên các endpoint hiện có (không có route mới); tiền tệ hiển thị không rõ sẽ rơi về USD.
+- Các migration runner (v1.268.1) vẫn giữ dry-run làm mặc định — apply vẫn là hành động của chủ sở hữu.
 
 ## [1.268.1] — 2026-11-06
 

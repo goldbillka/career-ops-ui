@@ -49,11 +49,15 @@ import { breezyAdapter } from './adapters/breezy.mjs';
 import { comeetAdapter } from './adapters/comeet.mjs';
 import { personioAdapter } from './adapters/personio.mjs';
 import { recruiteeAdapter } from './adapters/recruitee.mjs';
+import { rexxAdapter } from './adapters/rexx.mjs';
 import { solidjobsAdapter } from './adapters/solidjobs.mjs';
 // v1.79.0 — WeWorkRemotely board-wide RSS feed.
 import { weworkremotelyAdapter } from './adapters/weworkremotely.mjs';
 // v1.80.0 — Teamtailor per-tenant ATS (public /jobs.rss feed).
 import { teamtailorAdapter } from './adapters/teamtailor.mjs';
+import { tesAdapter } from './adapters/tes.mjs';
+// CAR-258 (parent parity, upstream PR #6790) — Lumesse TalentLink career sites.
+import { talentlinkAdapter } from './adapters/talentlink.mjs';
 // v1.81.0 — 13 new job-board providers.
 // Board-wide public APIs (provider-selected, fixed endpoint):
 import { thehubAdapter } from './adapters/thehub.mjs';
@@ -192,6 +196,12 @@ import { techinasiaAdapter } from './adapters/techinasia.mjs';
 // host-detected <client>.hire.trakstar.com / <client>.recruiterbox.com or
 // explicit `provider: trakstar`; no-auth Frontend API, 100 openings/page).
 import { trakstarAdapter } from './adapters/trakstar.mjs';
+import { aldiNordAdapter } from './adapters/aldi-nord.mjs';
+import { hibobAdapter } from './adapters/hibob.mjs';
+import { hirehiveAdapter } from './adapters/hirehive.mjs';
+import { factorialAdapter } from './adapters/factorial.mjs';
+import { polymerAdapter } from './adapters/polymer.mjs';
+import { remoteComAdapter } from './adapters/remote-com.mjs';
 // CAR-184 — parent parity: Deel (multi-tenant job board jobs.deel.com/<slug>,
 // exact-host detected; the landing page's Next.js flight payload carries the
 // whole inventory in one request).
@@ -202,6 +212,18 @@ import { germantechjobsAdapter } from './adapters/germantechjobs.mjs';
 import { kekaAdapter } from './adapters/keka.mjs';
 import { appleAdapter } from './adapters/apple.mjs';
 import { bulldogjobAdapter } from './adapters/bulldogjob.mjs';
+// CAR-254 — parent parity: TurboHire (single-company ATS,
+// <tenant>.turbohire.co; the careers page's three anonymous API requests,
+// org id cached per tenant).
+import { turbohireAdapter } from './adapters/turbohire.mjs';
+// CAR-254 — parent parity: ADP Recruiting Management "myjobs" career sites
+// (myjobs.adp.com/{site}/cx/...; orgoid header resolved from the site slug,
+// $top/$skip walk, opt-in detail enrichment).
+import { adpMyjobsAdapter } from './adapters/adp-myjobs.mjs';
+// CAR-254 — parent parity: generic employer job sitemap (provider: sitemap;
+// a sitemaps.org 0.9 sitemap from any public https employer host, gated by
+// the site's robots.txt).
+import { sitemapAdapter } from './adapters/sitemap.mjs';
 
 export const ALL_ADAPTERS = [
   builtinAdapter,
@@ -254,12 +276,20 @@ export const ALL_ADAPTERS = [
   comeetAdapter,
   personioAdapter,
   recruiteeAdapter,
+  rexxAdapter,
   solidjobsAdapter,
   // v1.79.0 — Board-wide remote RSS aggregator,
   // provider-selected (like RemoteOK / Remotive / Working Nomads).
   weworkremotelyAdapter,
   // v1.80.0 — per-tenant ATS, auto-detected from a <slug>.teamtailor.com host.
   teamtailorAdapter,
+  // CAR-257 (parent parity, #6685) — Tes, UK and international teaching jobs,
+  // board-wide via provider: tes.
+  tesAdapter,
+  // CAR-258 (parent parity, upstream PR #6790) — Lumesse TalentLink
+  // (Cornerstone) "FO widget" career sites on <tenant>.recruitmentplatform.com
+  // (explicit provider: talentlink for branded employer domains).
+  talentlinkAdapter,
   // v1.81.0 — 13 new job-board providers.
   // Board-wide public APIs, provider-selected (like RemoteOK / Remotive):
   thehubAdapter,
@@ -414,8 +444,36 @@ export const ALL_ADAPTERS = [
   // Keka (parent #6199) — <tenant>.keka.com embed-jobs feed; identifier off
   // the careers shell, redirect:'manual' tenant probe.
   kekaAdapter,
+  // Parent #6529 — ALDI Nord (single-company provider, careers.albinord... the
+  // parent's own host set; explicit `provider: aldi-nord` or a SITES host match).
+  aldiNordAdapter,
+  // Parent #6502 — HiBob (tenant boards <tenant>.careers.hibob.com, one
+  // job-ad API request; explicit `provider: hibob` or host match).
+  hibobAdapter,
+  // Parent #6503 — HireHive (tenant boards <tenant>.hirehive.com, v2 jobs
+  // API; explicit `provider: hirehive` or host match).
+  hirehiveAdapter,
+  // Parent #6394 — Factorial ATS (tenant careers sites on the factorial
+  // domain family; CSP-derived allowlist, host rewrite on read).
+  factorialAdapter,
+  // Parent #6128 — Polymer Hire (careers API walk; RAW-length stops +
+  // covering-count guard against the demo tenant's lying total).
+  polymerAdapter,
+  // Parent #6392 — Remote's own ATS (apply.remote.com; fixed endpoint,
+  // closed/not-accepting rows drop).
+  remoteComAdapter,
+  // CAR-254 (parent #6712) — TurboHire (single-company ATS,
+  // <tenant>.turbohire.co; explicit `provider: turbohire` or host match).
+  turbohireAdapter,
+  // CAR-254 (parent #6678) — ADP Recruiting Management "myjobs" career
+  // sites (myjobs.adp.com/{site}/cx/...; explicit `provider: adp-myjobs`
+  // or first-path-segment site match).
+  adpMyjobsAdapter,
+  // CAR-254 (parent #6631) — generic employer job sitemap (explicit
+  // `provider: sitemap` only; sitemaps.org 0.9 urlset/index walk,
+  // robots.txt-gated).
+  sitemapAdapter,
 ];
-
 /**
  * Find the adapter that handles a given company entry. Returns
  * `{ adapter, endpoint }` or `null` when no adapter matches.

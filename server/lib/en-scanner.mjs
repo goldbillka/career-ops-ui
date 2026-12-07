@@ -14,7 +14,7 @@ import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs';
 import yaml from 'js-yaml';
 import { PATHS } from './paths.mjs';
 import { addPipelineUrl } from './parsers.mjs';
-import { sanitizeTsvField, normalizeScanUrl } from './scan-sanitize.mjs';
+import { sanitizeTsvField, normalizeScanUrl, safePostingUrl } from './scan-sanitize.mjs';
 import { normalizeUrl } from './url-key.mjs';
 // CAR-223 (#4789/#5285) — the pure language-dedup helpers (parent scan.mjs):
 // language forms, the seen-version machinery, and the preferred_languages pick.
@@ -34,8 +34,13 @@ import { parseYearsRequirement, buildYearsMinFilter } from './jd-years.mjs';
 import { buildTrustValidator } from './trust-validator.mjs';
 import { buildTierFilter } from './classify-tier.mjs';
 import { loadQuarantine, isQuarantined, quarantineAdd, pruneQuarantine, saveQuarantine, isPermanentFailure, RETRY_AFTER_DAYS } from './scan-quarantine.mjs';
+import { boardTruncation, describeTruncation, partialBoardsNote } from './board-truncation.mjs';
+import { isTransientFetchError } from './fetch-error-kind.mjs';
+import { closesAtIso } from './posting-close.mjs';
 import { withFileLock, atomicWrite } from './file-lock.mjs';
 import { makeTimeoutFetch } from './fetch-timeout.mjs';
+// #6582 — a portals.yml entry can raise its request timeout with `timeout_ms`.
+import { applyEntryTimeout } from './entry-timeout.mjs';
 import { withBoardResponseCache, boardCacheStats, resolveBoardCacheTtlMs, formatBoardCacheWindow } from './board-response-cache.mjs';
 import { portalTopLevelTypos } from './portals-keys.mjs';
 import { loadReApplyWindows, buildCooldownFilter } from './cooldown.mjs';
@@ -58,8 +63,35 @@ import { resolveAdapter, ALL_ADAPTERS } from './portals/registry.mjs';
 // pool would hold 32 sustained connections to one API and earn an HTTP
 // throttle — and a throttled board silently loses live postings rather than
 // failing loudly.
-const CONCURRENCY = 32;
-const PER_HOST_CONCURRENCY = 10;
+//
+// #6573 (parent) — BOTH limits are configurable: CAREER_OPS_SCAN_CONCURRENCY
+// caps the whole company scan, CAREER_OPS_SCAN_HOST_CONCURRENCY caps one
+// hostname inside it. A board response can be tens of megabytes and a
+// request's timer also covers reading the body, so more requests in flight
+// can make a healthy board miss its timeout on a slower connection — lower
+// the values if a scan reports many "aborted" network errors for boards that
+// open normally on their own. web-ui KEEPS its host-pool defaults (32 global
+// / 10 per host) and adds the configurability on top. The env values are
+// read per RUN (see resolveConcurrency): the server loads the data root's
+// .env after this module is imported, so a module-load read would miss it.
+/** @type {number} web-ui's host-pool default (#579): the whole-scan company cap. */
+export const DEFAULT_SCAN_CONCURRENCY = 32;
+/** @type {number} web-ui's host-pool default (#579): the per-hostname cap. */
+export const DEFAULT_HOST_CONCURRENCY = 10;
+
+/**
+ * A concurrency limit from an env value. Anything but a positive integer
+ * falls back to the default: a typo should not stop a scan, and pMap never
+ * starts a task under a limit of 0.
+ * @param {unknown} raw - Raw env value.
+ * @param {number} [fallback] - Value used when `raw` is unusable.
+ * @returns {number}
+ */
+export function resolveConcurrency(raw, fallback = DEFAULT_SCAN_CONCURRENCY) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return fallback;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
 
 // v1.76.0 — the scan result display is NO LONGER CAPPED. Every matched
 // (post-filter) result is stored in data/last-scan.json and the #/scan table
@@ -147,6 +179,50 @@ function statedYearsMin(j) {
 // detectApi just resolved.
 const fetcherFor = (id) => ALL_ADAPTERS.find((a) => a.id === id)?.fetch;
 
+// Parent #7354 — the only keys an entry's `title_filter` may carry (the
+// allowlist the parent's validate-portals applies to the top-level block;
+// `seniority_boost` is accepted here like on the top level — web-ui's boost
+// stamping stays global).
+const ENTRY_TITLE_FILTER_KEYS = ['positive', 'negative', 'seniority_boost'];
+
+/**
+ * Shape errors for every per-entry `title_filter` in the company lists the EN
+ * scanner reads. Empty when every block is usable. Non-object blocks and
+ * unknown keys were silently ignored — the entry then scanned unfiltered.
+ *
+ * Only ENABLED entries are checked, like the parent: its shape check runs in
+ * the scan's target loop (scan.mjs `resolveEntries`) and in
+ * validate-portals.mjs `validateEntryList`, and both `continue` past
+ * `enabled: false` first — a switched-off company never stops the scan.
+ * @param {unknown} parsed the parsed portals.yml document
+ * @returns {string[]} one line per broken block, naming the entry
+ */
+function entryTitleFilterShapeErrors(parsed) {
+  if (!parsed || typeof parsed !== 'object') return [];
+  const errors = [];
+  for (const listKey of ['tracked_companies', 'companies']) {
+    const list = parsed[listKey];
+    if (!Array.isArray(list)) continue;
+    for (const entry of list) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      if (entry.enabled === false) continue;
+      const raw = entry.title_filter;
+      if (raw === undefined) continue;
+      const name = String(entry.name ?? '').trim() || '(unnamed entry)';
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        errors.push(`${name}: title_filter must be an object with positive and/or negative keyword lists`);
+        continue;
+      }
+      for (const key of Object.keys(raw)) {
+        if (!ENTRY_TITLE_FILTER_KEYS.includes(key)) {
+          errors.push(`${name}: title_filter.${key} is not a recognized key - expected one of ${ENTRY_TITLE_FILTER_KEYS.join(', ')}`);
+        }
+      }
+    }
+  }
+  return errors;
+}
+
 function loadPortals() {
   if (!existsSync(PATHS.portals)) return {};
   const parsed = yaml.load(readFileSync(PATHS.portals, 'utf8')) || {};
@@ -162,6 +238,14 @@ function loadPortals() {
       `unknown top-level key "${t.key}" — did you mean "${t.suggestion}"? The misspelled key is ignored, so this scan would report success without applying it.`);
     throw new Error(`Error: ${PATHS.portals}: ${lines.join('\n')}`);
   }
+  // Parent #7354 — a per-entry title_filter must be an object carrying only
+  // the filter's own lists. A misspelled key (`positve:`) was silently
+  // ignored: the entry scanned with the global filter and the user's
+  // narrowing never applied. Same channel as the typo check above.
+  const shapeErrors = entryTitleFilterShapeErrors(parsed);
+  if (shapeErrors.length > 0) {
+    throw new Error(`Error: ${PATHS.portals}: ${shapeErrors.join('\n')}`);
+  }
   return parsed;
 }
 
@@ -172,10 +256,131 @@ function loadPortals() {
 // listing) must still come through here too.
 const OBSERVATIONAL_HISTORY_STATUSES = new Set(['skipped_location', 'skipped_age', 'skipped_experience']);
 
-function isObservationalHistoryRow(line) {
-  const cells = line.split('\t');
-  return /^https?:\/\//i.test(cells[0] || '')
-    && OBSERVATIONAL_HISTORY_STATUSES.has(String(cells[5] || '').trim());
+// CAR-263 (upstream #5905) — the `scan_history.recheck_after_days` window.
+// Statuses the TTL is allowed to release. `added` is the row a live posting
+// leaves behind; `skipped_expired` is the row a dead one leaves, and it belongs
+// here because a posting can be re-listed — pinning the retirement for good
+// would put the recheck the user configured out of reach for exactly the URLs
+// most likely to come back. `skipped_dup` says a scanner met a seen URL again,
+// so it can pin no longer than whatever made the URL seen (collectSeenUrls
+// resolves it against the URL's other rows). Everything else keeps its
+// permanent pin: the distinction is whether the status describes a POSTING,
+// which can change, or the URL itself — an invalid URL does not become valid
+// and a blocked host does not become reachable because a window elapsed.
+// web-ui's cooldown never writes scan-history rows (it reads the tracker), so
+// the parent's `cooldown:` status branch has no counterpart here.
+const PERMANENT_SCAN_HISTORY_STATUSES = new Set(['skipped_invalid_url', 'skipped_blocked_host']);
+const RECHECKABLE_SCAN_HISTORY_STATUSES = new Set(['added', 'skipped_expired', 'skipped_dup']);
+
+/**
+ * The `scan_history` recheck policy portals.yml sets, in the shape
+ * collectSeenUrls and loadSeenUrls take. Passed by every scanner that builds a
+ * seen set, so a policy left out reads as "dedup forever" only where no config
+ * was read at all.
+ * @param {object|null} [config] - Parsed portals.yml.
+ * @returns {{recheckAfterDays: number|null}}
+ */
+export function scanHistoryPolicy(config = {}) {
+  const raw = config?.scan_history?.recheck_after_days;
+  const parsed = Number.parseInt(raw, 10);
+  return {
+    recheckAfterDays: Number.isFinite(parsed) && parsed >= 0 ? parsed : null,
+  };
+}
+
+/**
+ * Whole-calendar days between two ISO dates, else null. A date that rolls over
+ * (`2026-02-30`) and a date outside the calendar (`2026-13-01`) both read as no
+ * date: `new Date()` returns an Invalid Date for the latter and toISOString()
+ * throws on one, so a single such scan-history row used to abort the whole
+ * seen-set build — and with it the scan.
+ */
+function daysBetweenIsoDates(start, end) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return null;
+  const startDate = new Date(`${start}T00:00:00Z`);
+  const endDate = new Date(`${end}T00:00:00Z`);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return null;
+  if (startDate.toISOString().slice(0, 10) !== start || endDate.toISOString().slice(0, 10) !== end) return null;
+  return Math.floor((endDate - startDate) / (1000 * 60 * 60 * 24));
+}
+
+/**
+ * Whether a scan-history row still pins its URL. `today` defaults to the UTC
+ * calendar day — the day appendToHistory / appendSkippedHistory stamp rows
+ * with (`toISOString().slice(0, 10)`), so a west-of-Greenwich evening run does
+ * not read the window one day high against its own writer.
+ * @param {{firstSeen: string, status?: string}} row
+ * @param {{recheckAfterDays?: number|null, today?: string}} [policy]
+ * @returns {boolean} true = the row pins (the URL counts as seen)
+ */
+export function shouldDedupScanHistoryRow({ firstSeen, status = 'added' }, { recheckAfterDays = null, today = new Date().toISOString().slice(0, 10) } = {}) {
+  if (PERMANENT_SCAN_HISTORY_STATUSES.has(status)) return true;
+  if (OBSERVATIONAL_HISTORY_STATUSES.has(status)) return false;
+  if (!RECHECKABLE_SCAN_HISTORY_STATUSES.has(status)) return true;
+  if (recheckAfterDays == null) return true;
+  const ageDays = daysBetweenIsoDates(firstSeen, today);
+  if (ageDays == null) return true;
+  return ageDays < recheckAfterDays;
+}
+
+// Heading depth decides which pipeline rows are finished work. `## Processed`
+// (`## Procesadas`) and a checked box are finished. A deeper heading is a
+// subdivision, and a shallower heading ends the section — collectSeenUrls and
+// the pipeline write share this, so a row one of them releases is a row the
+// other can write.
+function processedSectionAfter(line, inProcessed) {
+  const heading = line.match(/^(#+)\s+(.*)$/);
+  if (!heading || heading[1].length > 2) return inProcessed;
+  return heading[1].length === 2
+    && /^(processed|procesadas)\b/i.test(heading[2].trim());
+}
+
+// Upstream #6757 + #6801 — per-entry response cap. A board that is
+// legitimately bigger than the default budget sets `max_response_mb` on its
+// own portals.yml entry; the setting is the user's, so it wins over any
+// maxBytes the caller passes, and every other entry keeps the default.
+// web-ui mirrors the parent's lib/entry-response-cap.mjs wrapper next to the
+// sibling `applyEntryTimeout` (entry-timeout.mjs) rather than a ctx of
+// fetch helpers: the per-entry value travels as data on the fetch opts
+// (`maxBytes`). #6801 — the wrapper forwards the RECEIVER
+// (`fetchImpl.call(this, …)`), not an arrow that drops it, so a stateful
+// transport invoked as a method keeps its `this` (the parent's repro).
+// The enforcement half of the parent's pair lives in its _http.mjs body
+// reader; web-ui's transports (fetch-timeout.mjs / http-json.mjs) do not
+// read maxBytes yet — that transport change is deliberately out of this
+// scope, and the tests pin the wrapper contract instead.
+
+/**
+ * Validate one entry's `max_response_mb`. Null when absent, or when unusable
+ * (with a warning naming the entry — a typo must not stop the scan).
+ * @param {{ name?: unknown, max_response_mb?: unknown }|null|undefined} entry
+ * @returns {number|null} whole bytes, or null for "no override".
+ */
+export function resolveEntryResponseCapBytes(entry) {
+  const raw = entry?.max_response_mb;
+  if (raw === undefined || raw === null) return null;
+  const maxBytes = typeof raw === 'number' ? Math.floor(raw * 1024 * 1024) : NaN;
+  if (!Number.isFinite(maxBytes) || maxBytes < 1) {
+    console.error(`⚠️  ${entry?.name}: max_response_mb must be a positive number, got ${JSON.stringify(raw)} — ignored`);
+    return null;
+  }
+  return maxBytes;
+}
+
+/**
+ * Wrap a fetchImpl so every call of THIS entry carries its `maxBytes`
+ * (upstream #6757), preserving the receiver (#6801 — see above). Returns the
+ * original fetchImpl unchanged when the entry sets no usable key.
+ * @param {typeof fetch} fetchImpl the run's shared fetch transport
+ * @param {{ name?: unknown, max_response_mb?: unknown }|null|undefined} entry the portals.yml entry
+ * @returns {typeof fetch} the same transport with the entry's cap applied
+ */
+export function applyEntryResponseCap(fetchImpl, entry) {
+  const maxBytes = resolveEntryResponseCapBytes(entry);
+  if (maxBytes === null) return fetchImpl;
+  return function (url, opts = {}) {
+    return fetchImpl.call(this, url, { ...opts, maxBytes });
+  };
 }
 
 /**
@@ -238,27 +443,103 @@ function scanHistoryRowContext(line) {
  * Shared by the EN and RU scanners.
  * @returns {{ seen: Set<string>, variants: Map<string, Array<{languages: string[], title: string}>> }}
  */
-export function collectSeenUrls() {
+export function collectSeenUrls(policy = {}) {
   const seen = new Set();
   // Which language versions each seen URL key stands for — read by the
   // dedup filter behind scan_history.dedup_include_language.
   const variants = new Map();
-  for (const p of [PATHS.scanHistory, PATHS.pipeline, PATHS.applications]) {
+  // CAR-263 (upstream #5905) — history rows the recheck window has released.
+  // Held rather than dropped silently: a pipeline.md entry below can re-pin a
+  // released URL while it is still actionable (a fence / `- [ ]` row is the
+  // pending inbox — re-scanning it would append a SECOND queue copy), so the
+  // pipeline pass must know which URLs the TTL freed.
+  const recheckCandidates = new Set();
+  // `skipped_dup` rows wait for all of the URL's history rows: under a window a
+  // repeat takes its verdict from whatever made the URL seen, which can sit
+  // anywhere in the file.
+  const dupRows = [];
+
+  // scan-history.tsv — a per-ROW walk: the recheck window reads a row's status
+  // and first_seen, which only a shape-aware parse can find. Two shapes share
+  // the file: web-ui's own (`date | source | id | company | title | url [ |
+  // closes_at]`, every row an `added` equivalent) and the parent format
+  // (`url | first_seen | portal | title | company | status …`).
+  let historyText = '';
+  try { historyText = readFileSync(PATHS.scanHistory, 'utf8'); } catch {}
+  // #7941 — a CRLF-written file must read as rows, not as rows with a
+  // trailing carriage return riding on the last cell.
+  for (const line of historyText.split(/\r?\n/)) {
+    const cells = line.split('\t');
+    const parentFormat = /^https?:\/\//i.test(cells[0] || '');
+    if (!parentFormat && cells.length < 6) continue;
+    const url = (parentFormat ? cells[0] : cells[5] || '').trim();
+    if (!/^https?:\/\//i.test(url)) continue;
+    const status = parentFormat ? (String(cells[5] || '').trim() || 'added') : 'added';
+    const firstSeen = (parentFormat ? cells[1] : cells[0] || '').trim();
+    // Observational rows record a config rejection, not a seen posting — the
+    // URL was never queued, so it neither pins nor counts as a recheck
+    // candidate (counting it would overstate what the TTL released).
+    if (parentFormat && OBSERVATIONAL_HISTORY_STATUSES.has(status)) continue;
+    // Under a window a repeat sighting waits for the URL's other rows (next
+    // loop). With no window it pins like any other row.
+    if (status === 'skipped_dup' && policy.recheckAfterDays != null) {
+      dupRows.push({ url, firstSeen, line });
+      continue;
+    }
+    const token = normalizeUrl(url) || url;
+    if (shouldDedupScanHistoryRow({ firstSeen, status }, policy)) {
+      seen.add(token);
+      const ctx = scanHistoryRowContext(line);
+      const recorded = languageFormsForDedup(ctx.language);
+      recordUrlVariant(variants, token, recorded.length ? recorded : languageFormsFromUrl(url), ctx.title);
+    } else {
+      recheckCandidates.add(token);
+    }
+  }
+
+  // A `skipped_dup` row is dated the day of the repeat — a scanner writes one
+  // every run that lists the URL — so reading that date would restart the
+  // clock each scan. The URL's own rows decide instead, whatever the repeat's
+  // age: one still pinned keeps it seen, and once they are all released the
+  // repeat goes with them. Only a row with no original here falls back on its
+  // own `first_seen`; an aged orphan stops pinning, and it never becomes a
+  // recheck candidate, so it cannot un-pin the pipeline entry it repeats.
+  for (const { url, firstSeen, line } of dupRows) {
+    const token = normalizeUrl(url) || url;
+    if (!seen.has(token) && recheckCandidates.has(token)) continue;
+    if (seen.has(token) || shouldDedupScanHistoryRow({ firstSeen, status: 'skipped_dup' }, policy)) {
+      seen.add(token);
+      const ctx = scanHistoryRowContext(line);
+      const recorded = languageFormsForDedup(ctx.language);
+      recordUrlVariant(variants, token, recorded.length ? recorded : languageFormsFromUrl(url), ctx.title);
+    }
+  }
+
+  // pipeline.md + applications.md — per-line URL extraction. The pipeline pass
+  // carried no age policy, which is what made recheck_after_days a no-op: on
+  // an install that has been scanning for a while every URL the TTL releases
+  // above is listed here too, so it was re-pinned immediately. What may be
+  // released is decided by whether the row is still ACTIONABLE. A fence line
+  // or an unchecked `- [ ]` row is work the user can still pull from — it
+  // re-pins. A checked `- [x]` row, or any row under `## Processed`
+  // (`## Procesadas`), is finished: no queue entry can be duplicated, so the
+  // scan-history TTL governs alone. Release also requires the URL to be a
+  // recheck candidate, so a pipeline-only URL is never un-pinned.
+  for (const p of [PATHS.pipeline, PATHS.applications]) {
     let text = '';
     try { text = readFileSync(p, 'utf8'); } catch { continue; }
-    for (const line of text.split('\n')) {
-      if (p === PATHS.scanHistory && isObservationalHistoryRow(line)) continue;
+    let inProcessed = false;
+    // #7941 — the same CRLF tolerance as the history reader above.
+    for (const line of text.split(/\r?\n/)) {
+      inProcessed = processedSectionAfter(line, inProcessed);
       for (const m of line.matchAll(/https?:\/\/\S+/g)) {
         const token = normalizeUrl(m[0]) || m[0];
+        if (p === PATHS.pipeline && recheckCandidates.has(token)
+          && (inProcessed || /^-\s*\[[xX]\]/.test(line.trim()))) continue;
         seen.add(token);
         let languages;
         let title = '';
-        if (p === PATHS.scanHistory) {
-          const ctx = scanHistoryRowContext(line);
-          const recorded = languageFormsForDedup(ctx.language);
-          languages = recorded.length ? recorded : languageFormsFromUrl(m[0]);
-          title = ctx.title;
-        } else if (p === PATHS.pipeline) {
+        if (p === PATHS.pipeline) {
           languages = languageFormsFromUrl(m[0]);
           title = pipelineRowTitle(line);
         } else {
@@ -277,8 +558,8 @@ export function collectSeenUrls() {
  * the EN and RU scanners.
  * @returns {Set<string>}
  */
-export function loadSeenUrls() {
-  return collectSeenUrls().seen;
+export function loadSeenUrls(policy = {}) {
+  return collectSeenUrls(policy).seen;
 }
 
 async function pMap(items, mapper, concurrency) {
@@ -343,6 +624,61 @@ function hostKeyFor(c) {
   catch { return String(c._api.type || c.name || 'unknown'); }
 }
 
+// ── Parent #7008 — the server-side workplace_filter ────────────────────
+// portals.yml may carry an optional block:
+//
+//   workplace_filter:
+//     allow: [remote, hybrid]
+//     include_unknown: false
+//
+// web-ui's sources stamp `workplaceType` as Title Case ('Remote' / 'Hybrid' /
+// 'Onsite') or '' — so the normalizer is trim().toLowerCase() with the
+// 'on-site' alias folded in, exactly like the parent's
+// providers/_workplace-type.mjs. The SPA's workplace filter stays as a
+// view-time refinement on top (the parent's opt-in semantics).
+/** @param {unknown} val @returns {'remote'|'hybrid'|'onsite'|undefined} */
+function normalizeWorkplaceType(val) {
+  if (typeof val !== 'string') return undefined;
+  const s = val.trim().toLowerCase();
+  if (s === 'remote') return 'remote';
+  if (s === 'hybrid') return 'hybrid';
+  if (s === 'onsite' || s === 'on-site') return 'onsite';
+  return undefined;
+}
+
+/**
+ * Build a workplace predicate from `portals.yml::workplace_filter`. A job
+ * passes when its `workplaceType` is in `allow` (normalized) — or its type is
+ * unknown/missing and `include_unknown` is not false.
+ *
+ *   - No block / non-object                → pass-all.
+ *   - `allow` absent / non-array / empty
+ *     after normalizing                    → pass-all (the filter is a no-op).
+ *   - Unknown type passes unless
+ *     `include_unknown: false`.
+ * @param {{ allow?: unknown, include_unknown?: unknown }|null|undefined} workplaceFilter
+ * @returns {(workplaceType: unknown) => boolean} predicate — true = keep the job
+ */
+export function buildWorkplaceFilter(workplaceFilter) {
+  if (!workplaceFilter || typeof workplaceFilter !== 'object') return () => true;
+  if (!Array.isArray(workplaceFilter.allow)) return () => true;
+  const allowed = new Set(
+    workplaceFilter.allow
+      .map(normalizeWorkplaceType)
+      .filter(Boolean),
+  );
+  if (allowed.size === 0) return () => true;
+  const includeUnknown = typeof workplaceFilter.include_unknown === 'boolean'
+    ? workplaceFilter.include_unknown
+    : true;
+  return (workplaceType) => {
+    if (!workplaceType) return includeUnknown;
+    const norm = normalizeWorkplaceType(workplaceType);
+    if (!norm) return includeUnknown;
+    return allowed.has(norm);
+  };
+}
+
 /**
  * Run an EN scan.
  *
@@ -368,6 +704,26 @@ export async function runEnScan(opts = {}) {
   // career-ops v1.13.0 #1102/#1187). A job passes when a positive matches (or
   // there are none) AND no negative matches.
   const titleOk = buildTitleFilter(tf);
+  // Parent #7354 — a tracked_companies entry's own title_filter replaces the
+  // global filter for that entry only. An entry without a usable positive
+  // (missing, blank-only) keeps the GLOBAL positives, with or without its own
+  // negatives. web-ui's buildTitleFilter is a boolean predicate (the parent's
+  // match/reject/rescue verdicts are not mirrored), so the overlay is built
+  // on the boolean. Cached per title_filter OBJECT — two entries sharing one
+  // filter block compile once.
+  const entryTitleFilterCache = new WeakMap();
+  const resolveEntryTitleFilter = (entry) => {
+    const raw = entry?.title_filter;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return titleOk;
+    const cached = entryTitleFilterCache.get(raw);
+    if (cached) return cached;
+    const hasEntryPositives = cleanStringList(raw.positive).length > 0;
+    const compiled = hasEntryPositives
+      ? buildTitleFilter(raw)
+      : buildTitleFilter({ ...raw, positive: portals.title_filter?.positive });
+    entryTitleFilterCache.set(raw, compiled);
+    return compiled;
+  };
   // v1.12.0 — surface seniority_boost from portals.yml. Canonical
   // career-ops.org schema documents this as keywords that "rank matching
   // positions higher without filtering" (third list alongside positive /
@@ -395,7 +751,10 @@ export async function runEnScan(opts = {}) {
   const preferredLanguageRank = preferredLanguages.length
     ? preferredLanguageRanker(preferredLanguages)
     : null;
-  const { seen, variants: seenVariants } = collectSeenUrls();
+  // CAR-263 (upstream #5905) — the same portals.yml gives one verdict: the
+  // seen set honours `scan_history.recheck_after_days`, so a posting the
+  // window released comes back to the scan instead of deduping forever.
+  const { seen, variants: seenVariants } = collectSeenUrls(scanHistoryPolicy(portals));
   // CAR-223 (#4789) — filled during the fetch walk below: each fetched
   // posting's language versions, in provider order, before any filter. Empty
   // (and unfilled) unless dedup_include_language is on.
@@ -412,6 +771,17 @@ export async function runEnScan(opts = {}) {
   companies = companies.filter((c) => c && typeof c === 'object' && c.enabled !== false);
   if (companyName) {
     companies = companies.filter((c) => String(c.name ?? '').toLowerCase().includes(companyName.toLowerCase()));
+  }
+  // Parent #7354 — carried rows are matched back to their portals ENTRY by
+  // name (`_entry`, stamped at fetch time; `company` for rows saved by an
+  // older build), so the entry's own title filter can re-run on them. First
+  // entry wins on a duplicate name (deterministic). Unknown names fall back
+  // to the global filter.
+  const entriesByName = new Map();
+  for (const c of companies) {
+    if (!c || typeof c !== 'object') continue;
+    const name = String(c.name ?? '').toLowerCase();
+    if (name && !entriesByName.has(name)) entriesByName.set(name, c);
   }
 
   const errors = [];
@@ -469,17 +839,30 @@ export async function runEnScan(opts = {}) {
 
   let progressDone = 0;            // v1.63.2 — determinate % progress
   let fetchFailures = 0;           // sources whose fetch threw (snapshot guard)
-  // Sources whose fetcher flagged its result array (ultiproTruncated) — the
-  // flag lives on the array and is lost by the map/slice below, so it is
-  // collected here to flow into the scan result and the snapshot.
-  const truncatedSources = [];
-  // CAR-178 — one keyed limiter per run: the pool may hold CONCURRENCY
-  // companies in flight, but a single ATS host never takes more than
-  // PER_HOST_CONCURRENCY concurrent fetches. Detection, quarantine, dedup
+  // CAR-256 (parent parity, #6636) — boards read only PARTLY (page cap, 429,
+  // fetch error), one entry per source: {company, reason, fetched?, total?,
+  // source}. Any provider tag the board-truncation mirror recognizes lands
+  // here; truncatedSources keeps carrying the bare names for the snapshot
+  // shape. A partial read is reported, never silently presented as the whole
+  // board.
+  const partialSources = [];
+  // CAR-256 (parent parity, #6675) — boards whose fetch failed on a TRANSIENT
+  // error (network reset / timeout / HTTP 5xx). They are retried ONCE after
+  // the main concurrent sweep, one at a time (see retryTransientFailures in
+  // fetchAllBoards below): the provider's own retries run inside the same
+  // burst that caused the failure, so re-running the failed boards after the
+  // sweep removes the contention instead of repeating into it.
+  const transientFailures = [];
+  // CAR-178 — one keyed limiter per run: the pool may hold scanConcurrency
+  // companies in flight, but a single ATS host never takes more than the
+  // resolved per-host limit concurrent fetches. Detection, quarantine, dedup
   // and the indexed pMap collection are untouched — results are still
   // gathered by input index, so the saved snapshot is identical to a
   // sequential run's whatever the completion order.
-  const withHostSlot = createKeyedLimiter(PER_HOST_CONCURRENCY);
+  const withHostSlot = createKeyedLimiter(
+    // #6573 — per-run env read: CAREER_OPS_SCAN_HOST_CONCURRENCY (default 10).
+    resolveConcurrency(process.env.CAREER_OPS_SCAN_HOST_CONCURRENCY, DEFAULT_HOST_CONCURRENCY),
+  );
   // L262-R3 — `yearsMin` exists for the years_min filter (and the #/scan
   // badge fed from it); parseYearsRequirement walks the whole description
   // (~ms per JD), so the stamp is computed during the fetch ONLY when the
@@ -496,7 +879,12 @@ export async function runEnScan(opts = {}) {
   const cacheEnabled = process.env.CAREER_OPS_HTTP_CACHE !== '0';
   const cacheTtlMs = resolveBoardCacheTtlMs(process.env.CAREER_OPS_HTTP_CACHE_TTL_MS);
   const fetchedPerCo = await withBoardResponseCache({ ttlMs: cacheTtlMs, disabled: !cacheEnabled }, async () => {
-    const fetchAllBoards = () => pMap(withApi, async (c) => {
+    // #6573 — per-run env read: CAREER_OPS_SCAN_CONCURRENCY (default 32).
+    const scanConcurrency = resolveConcurrency(process.env.CAREER_OPS_SCAN_CONCURRENCY, DEFAULT_SCAN_CONCURRENCY);
+    // CAR-256 (parent parity, #6675) — the gap between the sweep and the
+    // retry pass. Per-run env read so tests can shrink it.
+    const transientRetryGapMs = Math.max(0, Number.parseInt(process.env.CAREER_OPS_TRANSIENT_RETRY_GAP_MS ?? '', 10) || 3000);
+    const fetchCompany = async (c, { countProgress = true, idx = -1 } = {}) => {
     if (signal?.aborted) return [];
     const fetcher = fetcherFor(c._api.type);
     const label = String(c.name ?? '').padEnd(28);
@@ -506,8 +894,22 @@ export async function runEnScan(opts = {}) {
       // `<provider>:` block. URL-detected ATS fetchers ignore the extra opt.
       // CAR-178 — the per-host slot wraps ONLY the fetch; filters, error
       // handling and progress below run outside it.
+      // #6582 — the entry's own `timeout_ms` (when set) raises the request
+      // budget for THIS entry's fetches only; every other entry keeps the
+      // run default.
+      // Upstream #6757/#6801 — the entry's `max_response_mb` (when set)
+      // raises the response budget for THIS entry's fetches the same way.
+      const coFetch = applyEntryResponseCap(applyEntryTimeout(fetchImpl, c), c);
       const items = await withHostSlot(hostKeyFor(c), () => fetcher(c._api.url, {
-        fetchImpl, signal, company: c,
+        fetchImpl: coFetch, signal, company: c,
+        // CAR-264 (parent #6673) — the parent scan ctx's title hook. A source
+        // with an expensive per-posting enrichment (greenhouse's oversized-
+        // board detail fetches; sitemap's detail pages) narrows it to the
+        // postings this scan keeps. Sources that ignore the opt are unaffected.
+        // The same predicate is applied again post-fetch below — reading a
+        // title twice is free next to the request it saves.
+        // Parent #7354 — THIS entry's title filter, not the global one.
+        titleWanted: resolveEntryTitleFilter(c),
         // CAR-223 — a provider that serves extra language versions of a
         // posting at extra cost fetches them only when the scan will keep
         // them; one that returns versions selectively also returns the
@@ -550,12 +952,31 @@ export async function runEnScan(opts = {}) {
         ...(yearsMinConfigured ? { yearsMin: statedYearsMin(i) } : {}),
       }));
       log('stdout', `  ✓ ${label} ${c._api.type.padEnd(10)} ${items.length} jobs`);
+      // CAR-256 (parent parity, #6636) — ANY partial read (the canonical
+      // `truncated` shape or a legacy `<name>Truncated|Incomplete` tag) lands
+      // in partialSources so the scan result says which boards were read only
+      // partly. The two tags this file names explicitly keep their richer
+      // stderr lines below; every other shape gets the generic parent
+      // fragment. A source that stopped early is reported, never silently
+      // presented as the whole board.
+      const truncation = boardTruncation(items);
+      if (truncation) {
+        partialSources.push({ company: String(c.name ?? c._api.url), ...truncation });
+        if (!items.ultiproTruncated && !items.peoplesoftIncomplete) {
+          // Parent #7051 (CAR-294) — the tail follows the reason, like the
+          // run summary below: every posting of a descriptions-omitted board
+          // WAS read, so "only partly read" would misreport it.
+          const tail = truncation.reason === 'descriptions-omitted'
+            ? 'board returned without some job descriptions'
+            : 'board only partly read';
+          log('stderr', `  ⚠ ${describeTruncation(String(c.name ?? ''), truncation)} — ${tail}`);
+        }
+      }
       // A source that stopped early tags its result array; say so instead of
       // presenting a partial board as the whole one. The flag itself is lost
       // by the withCo map below, so the company name is collected for the
       // scan result (`truncatedSources`).
       if (items.ultiproTruncated) {
-        truncatedSources.push(String(c.name ?? c._api.url));
         log('stderr', `  ⚠ ${c.name}: result list truncated at the page cap — some postings were not read`);
       }
       const ps = items.peoplesoftIncomplete;
@@ -575,11 +996,42 @@ export async function runEnScan(opts = {}) {
         quarantineAdd(quarantine, c.name, { url: c._api.url, status: e.status || 'HTTP 404/410' });
         quarantineChanged = true;
       }
+      // CAR-256 (#6675) — a transient failure is queued for ONE retry after
+      // the sweep; a 4xx will not change in seconds and is not. The pMap
+      // index rides along so the retry result replaces the sweep's slot.
+      if (isTransientFetchError(e)) transientFailures.push({ company: c, idx });
       return [];
     } finally {
-      onProgress(++progressDone, withApi.length);
+      if (countProgress) onProgress(++progressDone, withApi.length);
     }
-  }, CONCURRENCY);
+  };
+    // CAR-256 (parent parity, #6675) — the post-sweep retry pass. Failed
+    // boards run one at a time (the contention that broke them is gone), the
+    // sweep's error for a board that recovers is removed and it leaves the
+    // failed set, so its rows count normally and the R-12 snapshot guard no
+    // longer keeps its old rows. One extra attempt per board, never a second.
+    const retryTransientFailures = async (rows) => {
+      if (transientFailures.length === 0 || signal?.aborted) return;
+      const pending = transientFailures.splice(0);
+      log('stderr', `scan: retrying ${pending.length} board(s) that failed on a transient error, one at a time: ${pending.map((p) => p.company.name).join(', ')}`);
+      for (const { company, idx } of pending) {
+        if (signal?.aborted) break;
+        const prefix = `${company.name}: `;
+        const at = errors.findIndex((e) => typeof e === 'string' && e.startsWith(prefix));
+        if (at !== -1) errors.splice(at, 1);
+        fetchFailures -= 1;
+        failedCompanies.delete(company.name);
+        if (transientRetryGapMs > 0) await new Promise((r) => setTimeout(r, transientRetryGapMs));
+        // The retry's own catch re-records the error (and can quarantine) if
+        // it fails again; no third attempt is ever queued.
+        rows[idx] = await fetchCompany(company, { countProgress: false });
+      }
+    };
+    const fetchAllBoards = async () => {
+      const rows = await pMap(withApi, (c, idx) => fetchCompany(c, { idx }), scanConcurrency);
+      await retryTransientFailures(rows);
+      return rows;
+    };
     const rows = await fetchAllBoards();
     const stats = boardCacheStats();
     if (stats && (stats.hits > 0 || stats.revalidated > 0)) {
@@ -601,12 +1053,19 @@ export async function runEnScan(opts = {}) {
   }
 
   const perCo = fetchedPerCo.map((list) => (Array.isArray(list) ? list : []));
+  // CAR-256 (#6636) — the bare names every snapshot consumer already reads;
+  // `partialSources` above carries the reason + counts.
+  const truncatedSources = partialSources.map((p) => p.company);
   const allRaw = perCo.flat();
   // v1.33.0 (WS4) — optional portals.yml location_filter. No key → pass-all.
   const locOk = buildLocationFilter(portals.location_filter);
   // v1.75.0 (#974) — optional content_filter on a posting's description/snippet.
   // No key → pass-all; only sources that ship a description are affected.
   const contentOk = buildContentFilter(portals.content_filter);
+  // Parent #7008 — optional portals.yml `workplace_filter`: drop postings
+  // whose `workplaceType` is not in `allow` (unknown/missing types pass
+  // unless `include_unknown: false`). No key → pass-all.
+  const workplaceOk = buildWorkplaceFilter(portals.workplace_filter);
   // CAR-180 — optional portals.yml `years_min: N` (jd-years.mjs, upstream
   // #6154): a posting whose JD states a required overall minimum BELOW N is
   // cut and recorded as an observational `skipped_experience` history row
@@ -617,23 +1076,39 @@ export async function runEnScan(opts = {}) {
   // seniority tier is in the list. No key → pass-all.
   const tierOk = buildTierFilter(portals.skip_tiers);
   // Apply title filter (positive must match, negative must NOT match)
-  // + location + tier + content filters, and stamp `_boosted` for any title containing a
-  // seniority_boost keyword. The boost stamp is INFORMATIONAL — it
-  // doesn't filter; the SPA uses it to surface a badge so users see why
-  // a row is ranked higher.
-  const basePasses = (j) => titleOk(j.title)
+  // + location + tier + workplace + content filters, and stamp `_boosted` for
+  // any title containing a seniority_boost keyword. The boost stamp is
+  // INFORMATIONAL — it doesn't filter; the SPA uses it to surface a badge so
+  // users see why a row is ranked higher.
+  // Parent #7354 — `titlePasses` is the ENTRY's title filter for per-source
+  // filtering and carried rows; the global predicate is the default.
+  // Parent #7008 — the workplace check runs before the content check.
+  const basePasses = (j, titlePasses = titleOk) => titlePasses(j.title)
     && locOk(j.location)
     && tierOk(j.title)
+    && workplaceOk(j.workplaceType)
     && contentOk(j.description ?? j.snippet);
-  const passes = (j) => basePasses(j) && yearsOk(j.yearsMin);
   // v1.80.0 — per-source cap (0 = unlimited), applied AFTER the filters so a
   // source contributes up to N MATCHING jobs; capping the raw list first let
   // irrelevant rows eat the quota.
   let cappedAway = 0;
   const yearsSkipped = [];
-  const matched = perCo.flatMap((list) => {
+  // Parent #7008 — postings the workplace filter cut, counted separately from
+  // the title lump so the summary can name them.
+  let workplaceSkipped = 0;
+  const matched = perCo.flatMap((list, i) => {
+    // Parent #7354 — the per-source filter walks THIS entry's title filter;
+    // perCo[i] is index-aligned with withApi[i] by pMap (retry pass keeps
+    // the failed board's slot).
+    const entryTitleOk = resolveEntryTitleFilter(withApi[i]);
     const kept = list.filter((j) => {
-      if (!basePasses(j)) return false;
+      if (!entryTitleOk(j.title) || !locOk(j.location) || !tierOk(j.title)) return false;
+      // Parent #7008 — same order as basePasses and the parent's scan loop
+      // (workplaceFilter → … → contentFilter): a posting failing BOTH the
+      // workplace and the content filter is booked to the workplace count,
+      // never swallowed by the title lump.
+      if (!workplaceOk(j.workplaceType)) { workplaceSkipped += 1; return false; }
+      if (!contentOk(j.description ?? j.snippet)) return false;
       if (!yearsOk(j.yearsMin)) { yearsSkipped.push(j); return false; }
       return true;
     });
@@ -643,7 +1118,7 @@ export async function runEnScan(opts = {}) {
     }
     return kept;
   });
-  const removedTitle = allRaw.length - matched.length - cappedAway - yearsSkipped.length;
+  const removedTitle = allRaw.length - matched.length - cappedAway - yearsSkipped.length - workplaceSkipped;
   // Within-run dedup on the normalised URL: the same posting reached twice
   // (two queries, a tracking-parameter variant) is ONE row — otherwise it was
   // appended to pipeline/history twice and read as a repost later. Behind
@@ -705,6 +1180,11 @@ export async function runEnScan(opts = {}) {
   log('stdout', '━'.repeat(60));
   log('stdout', `Total found:           ${allRaw.length}`);
   log('stdout', `Filtered by title:     ${removedTitle} removed`);
+  // Parent #7008 — the parent prints the line when the block is configured OR
+  // the count is nonzero; the two shapes report a config that read as no-op.
+  if (portals.workplace_filter || workplaceSkipped > 0) {
+    log('stdout', `Filtered by workplace: ${workplaceSkipped} removed`);
+  }
   if (yearsSkipped.length) log('stdout', `Filtered by experience: ${yearsSkipped.length} removed (years_min: ${portals.years_min})`);
   if (cappedAway) log('stdout', `Per-source cap:        ${cappedAway} removed (max ${maxPerSource} per source)`);
   if (runDup) log('stdout', `Duplicate in run:      ${runDup} skipped`);
@@ -712,6 +1192,29 @@ export async function runEnScan(opts = {}) {
   log('stdout', `Already-seen dedup:    ${dup} skipped`);
   log('stdout', `New offers added:      ${fresh.length}`);
   log('stdout', '━'.repeat(60));
+
+  // CAR-256 (parent parity, upstream #6636) — the run-summary call-out for
+  // boards read only PARTLY (page cap, 429, fetch error): postings beyond the
+  // cut were never scanned, so the run must say so rather than present the
+  // partial board as the whole one. The per-board fetch-time ⚠ lines above can
+  // drown in the concurrent sweep; this block is the one that survives.
+  // Parent #7051 (CAR-294) — the headline follows the reason: a board that
+  // returned every posting but not their descriptions is not "only PARTLY
+  // read" (nothing was unread), it is missing descriptions.
+  if (partialSources.length > 0) {
+    log('stderr', `⚠️  ${partialSources.length} ${partialBoardsNote(partialSources)}:`);
+    for (const t of partialSources) log('stderr', `   • ${describeTruncation(t.company, t)}`);
+    // The advice follows the reason too (parent #7051): raising max_pages
+    // does not fetch descriptions a Greenhouse board left off. web-ui prints
+    // the advice on every run (it keeps no cross-run partial streaks), so
+    // each line is selected by the reasons present in THIS run.
+    if (partialSources.some((t) => t.reason === 'descriptions-omitted')) {
+      log('stderr', '   For descriptions omitted, set greenhouse.fetchDetails: true on the entry when it is off. detailLimit caps how many bodies are fetched, including when that option is already on.');
+    }
+    if (partialSources.some((t) => t.reason !== 'descriptions-omitted')) {
+      log('stderr', `   For a page cap, raise max_pages on the entry or narrow its search; a fetch error or rate limit that repeats points at the board's host.`);
+    }
+  }
 
   if (writeFiles) {
     if (fresh.length) {
@@ -750,7 +1253,21 @@ export async function runEnScan(opts = {}) {
       const saveOpts = companyName
         ? { mergeCompanies: withApi.map((c) => c.name) }
         : (failedCompanies.size
-          ? { keepSources: [...failedCompanies], carriedCheck: (j) => passes(j) && !cooldownFilter(j).skip }
+          ? {
+            keepSources: [...failedCompanies],
+            // Review round 2 — carried rows re-run THIS run's filters (the
+            // config may have changed since their run) and are never
+            // re-flagged as fresh.
+            // Parent #7354 — a carried row re-runs ITS entry's title filter
+            // (matched by `_entry`/`company` name), falling back to the
+            // global one when the entry is unknown or filterless.
+            carriedCheck: (j) => {
+              const entry = entriesByName.get(String(j._entry ?? j.company ?? '').toLowerCase());
+              return basePasses(j, resolveEntryTitleFilter(entry))
+                && yearsOk(j.yearsMin)
+                && !cooldownFilter(j).skip;
+            },
+          }
           : {});
       await saveLastScan({
         kind: 'en',
@@ -759,6 +1276,7 @@ export async function runEnScan(opts = {}) {
         filtered: afterCooldown, // v1.76.0 — full matched set, no cap; #/scan paginates client-side (v1.84.0: post-cooldown)
         errors,
         truncatedSources, // v1.242.0 — sources whose board hit the page cap
+        partialSources, // CAR-256 (#6636) — WHY each was partial (reason + counts)
       }, saveOpts);
     }
   }
@@ -770,10 +1288,11 @@ export async function runEnScan(opts = {}) {
   }
 
   return {
-    counts: { raw: allRaw.length, removedTitle, yearsSkipped: yearsSkipped.length, cooldownSkipped, dup, fresh: fresh.length, skipped, runDup, capped: cappedAway },
+    counts: { raw: allRaw.length, removedTitle, workplaceSkipped, yearsSkipped: yearsSkipped.length, cooldownSkipped, dup, fresh: fresh.length, skipped, runDup, capped: cappedAway },
     fresh,
     errors,
     truncatedSources,
+    partialSources,
   };
 }
 
@@ -801,11 +1320,23 @@ function appendToHistory(jobs) {
   mkdirSync(PATHS.scanHistory.replace(/\/[^/]+$/, ''), { recursive: true });
   // v1.75.0 (#1098) — sanitize every TSV cell so an external company/title with
   // a newline can't inject a row and a leading =+-@ can't become a formula.
-  const lines = jobs.map((j) =>
-    [new Date().toISOString().slice(0, 10), j.source, j.id, j.company, j.title, normalizeScanUrl(j.url)]
-      .map(sanitizeTsvField)
-      .join('\t')
-  );
+  // CAR-256 (#6597) — a 7th `closes_at` cell (the posting's close day,
+  // YYYY-MM-DD, or empty) is appended to every newer row: the day GET
+  // /api/pipeline joins back onto the queue for the #/pipeline close-date
+  // chip. Rows written before the column stop short at 6 cells; readers
+  // index positionally, so an appended column never moves an old field.
+  // #7591 (parent parity) — a posting whose URL is not http(s) gets NO row:
+  // the parent filters such offers out of the write, because an empty-cell
+  // row is skipped silently by every reader (all of which require http(s) on
+  // the cell) — invisible to the seen-set read, it would re-append the same
+  // junk row on every later scan.
+  const lines = jobs
+    .map((j) =>
+      [new Date().toISOString().slice(0, 10), j.source, j.id, j.company, j.title, safePostingUrl(j.url), closesAtIso(j.closesAt) || closesAtIso(j)]
+    )
+    .filter((cells) => cells[5] !== '')
+    .map((cells) => cells.map(sanitizeTsvField).join('\t'));
+  if (lines.length === 0) return;
   appendFileSync(PATHS.scanHistory, lines.join('\n') + '\n');
 }
 
@@ -824,7 +1355,7 @@ function appendSkippedHistory(jobs) {
   let existing = '';
   try { existing = readFileSync(PATHS.scanHistory, 'utf8'); } catch {}
   const recorded = new Set(
-    existing.split('\n')
+    existing.split(/\r?\n/)
       .map((line) => line.split('\t'))
       .filter((cells) => /^https?:\/\//i.test(cells[0] || '') && String(cells[5] || '').trim() === 'skipped_experience')
       .map((cells) => normalizeUrl(cells[0]) || cells[0])
@@ -832,7 +1363,14 @@ function appendSkippedHistory(jobs) {
   const rows = [];
   const seen = new Set();
   for (const j of jobs) {
-    const url = normalizeScanUrl(j.url);
+    // #7591 — a non-http(s) URL has no posting to record: it gets no row at
+    // all (the readers skip an empty url cell, so writing one would only
+    // re-append the same junk row on every later scan). Every source parser
+    // pins its own URLs to https, so no live scan reaches this with an unsafe
+    // URL — the gate exists for the source that forgets its pin
+    // (tests/scan-history-url-safety.test.mjs reaches it through a stub adapter).
+    const url = safePostingUrl(j.url);
+    if (!url) continue;
     const key = normalizeUrl(url) || url;
     if (recorded.has(key) || seen.has(key)) continue;
     seen.add(key);
@@ -851,7 +1389,7 @@ function appendSkippedHistory(jobs) {
   return rows.length;
 }
 
-const LAST_SCAN_PATH = PATHS.applications.replace(/applications\.md$/, 'last-scan.json');
+export const LAST_SCAN_PATH = PATHS.applications.replace(/applications\.md$/, 'last-scan.json');
 
 /**
  * R-12 — why a finished scan must NOT overwrite the saved snapshot, or null

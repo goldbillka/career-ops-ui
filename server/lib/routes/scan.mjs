@@ -18,10 +18,11 @@
  * unrelated to these in-process routes.
  */
 import { runRuScan, loadConfig as loadRuConfig } from '../ru-scanner.mjs';
-import { runEnScan, loadLastScan } from '../en-scanner.mjs';
+import { runEnScan, loadLastScan, LAST_SCAN_PATH } from '../en-scanner.mjs';
 import { getLastWorkdayFallback } from '../sources/workday.mjs';
 import { SOURCES } from '../sources/registry.mjs';
 import { PATHS } from '../paths.mjs';
+import { statSync } from 'node:fs';
 import { detectRepostsFromFile, DEFAULT_WINDOW_DAYS } from '../detect-reposts.mjs';
 import { annotateSnapshotFit, loadProfileTargetRoles } from '../title-fit.mjs';
 
@@ -101,6 +102,54 @@ export const __scanSlot = {
   release() { activeScan = null; },
 };
 
+// Wire-weight (2026-11-12): a row's `description` is capped at the same
+// 4000 chars the SPA slices it to (scan/runner.js) — the client renders
+// byte-identical content while the wire stops carrying the tail. Prod
+// measured 3.77 MB per bare snapshot; descriptions were most of it.
+const DESCRIPTION_WIRE_CAP = 4000;
+function capRowDescription(job) {
+  if (typeof job?.description !== 'string' || job.description.length <= DESCRIPTION_WIRE_CAP) return job;
+  return { ...job, description: job.description.slice(0, DESCRIPTION_WIRE_CAP) };
+}
+function capSnapshotDescriptions(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return snapshot;
+  const out = { ...snapshot };
+  for (const region of ['en', 'ru']) {
+    const r = snapshot[region];
+    if (!r || typeof r !== 'object') continue;
+    out[region] = {
+      ...r,
+      filtered: (r.filtered || []).map(capRowDescription),
+      fresh: (r.fresh || []).map(capRowDescription),
+    };
+  }
+  return out;
+}
+
+// Heap (2026-12-06): every /api/scan-results call re-read and JSON.parse'd the whole
+// data/last-scan.json — full, uncapped descriptions — then built a fit-annotated copy
+// and a capped copy of it. On the 1 GB production box (V8 old space 448 MB) a remote
+// regression that mounts #/scan and #/map from four browser contexts at once stacked
+// those transient copies until the process died: "JavaScript heap out of memory" at
+// 13:12 on 2026-12-05, inside run 47523493499, and Caddy answered 502 on every route
+// until systemd restarted it. The served snapshot is now built once per change of
+// last-scan.json or config/profile.yml (the fit band's input) and kept CAPPED — the
+// uncapped parse is garbage as soon as it is built. Both modes read the same object:
+// the paged mode only searches title/company/location and caps what it returns anyway.
+let snapshotMemo = { key: null, snapshot: null };
+const statKey = (file) => {
+  try { const st = statSync(file); return `${st.mtimeMs}:${st.size}`; } catch { return 'absent'; }
+};
+function servedSnapshot() {
+  const key = `${statKey(LAST_SCAN_PATH)}|${statKey(PATHS.profile)}`;
+  if (snapshotMemo.key === key && key !== 'absent|absent') return snapshotMemo.snapshot;
+  const snapshot = capSnapshotDescriptions(annotateSnapshotFit(loadLastScan(), loadProfileTargetRoles()));
+  snapshotMemo = { key, snapshot };
+  return snapshot;
+}
+/** Test hook: forget the memoized snapshot. */
+export const __scanSnapshotMemo = { reset() { snapshotMemo = { key: null, snapshot: null }; } };
+
 export function registerScanRoutes(app) {
   // ─── F-018 LITE — consolidated entrypoint ───
   // GET /api/stream/scan?source=ats|regional|both[&dryRun=1][&company=Acme]
@@ -174,12 +223,28 @@ export function registerScanRoutes(app) {
   // ─── Repost / ghost-posting detection (v1.83.0, parent v1.15.0 parity) ───
   // Reads data/scan-history.tsv and flags company+role clusters re-listed under
   // different URLs within a rolling window. Read-only; never writes.
+  //
+  // Wire-weight (2026-11-12): the prod perf probe measured this endpoint at
+  // 4.6 s / 2.97 MB per call — the clustering re-ran over the whole history
+  // on EVERY #/scan mount. Memoized on the history's mtime+size+window: the
+  // expensive pass runs once per history change, repeat reads serve the same
+  // payload.
+  const repostsMemo = new Map(); // `${mtimeMs}:${size}:${windowDays}` → clusters
   app.get('/api/scan/reposts', (req, res) => {
     const raw = parseInt(String(req.query.window || ''), 10);
     const windowDays = Number.isFinite(raw) ? Math.min(365, Math.max(7, raw)) : DEFAULT_WINDOW_DAYS;
     let clusters = [];
+    let key = null;
     try {
-      clusters = detectRepostsFromFile(PATHS.scanHistory, windowDays);
+      const st = statSync(PATHS.scanHistory);
+      key = `${st.mtimeMs}:${st.size}:${windowDays}`;
+      if (repostsMemo.has(key)) {
+        clusters = repostsMemo.get(key);
+      } else {
+        clusters = detectRepostsFromFile(PATHS.scanHistory, windowDays);
+        if (repostsMemo.size > 8) repostsMemo.clear(); // a handful of windows, no unbounded growth
+        repostsMemo.set(key, clusters);
+      }
     } catch {
       clusters = []; // fail-soft: a malformed history must not 500 the page
     }
@@ -214,13 +279,18 @@ export function registerScanRoutes(app) {
     // row gains `fit: {band, score}` when config/profile.yml names target
     // roles. Never filters, orders or changes a count; missing/invalid profile
     // → rows served untouched (no chips).
-    const snapshot = annotateSnapshotFit(loadLastScan(), loadProfileTargetRoles());
+    const snapshot = servedSnapshot();
     const q = String(req.query.q || '').trim();
     const region = String(req.query.region || '').trim().toLowerCase();
     const setName = String(req.query.set || 'filtered').trim().toLowerCase();
     const hasQuery = q || region || req.query.limit || req.query.offset || req.query.set;
 
     if (!hasQuery) {
+      // Wire-weight (2026-11-12): the prod probe measured 3.77 MB per page
+      // mount — rows carried full descriptions the SPA immediately slices
+      // to 4000 chars (scan/runner.js). Cap server-side to the same bound:
+      // the page renders byte-identical content, the wire stops carrying
+      // the tail.
       res.json({ ...snapshot, workdayFallback: getLastWorkdayFallback() });
       return;
     }
@@ -270,7 +340,7 @@ export function registerScanRoutes(app) {
       set: wanted,
       region: regions.join(','),
       query: q,
-      rows: matched.slice(offset, offset + limit),
+      rows: matched.slice(offset, offset + limit).map(capRowDescription),
     });
   });
 }

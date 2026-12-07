@@ -1,14 +1,438 @@
 # 변경 로그
 
+> **i18n 노트** — 이 파일은 완전히 한국어로 번역되었습니다. 모든 버전 항목의 본문이 출판 등급의 한국어로 제공되며, 영어 본문 임시 대체 표기는 더 이상 사용되지 않습니다.
+> ⏳ **참고** — 이 파일은 이제 전체 릴리스 이력을 담고 있습니다. v1.12.0 이전의 6개 항목은 영어 원문 그대로 수록되어 있습니다(번역 대기).
+> _[1.271.3]부터의 항목은 번역 대기 중입니다 — 영어 원문은 아래에 있습니다._
+
+## [1.271.35] — 2026-12-07
+
+### 수정
+- **제거**: 우크라이나어(uk)를 프로젝트 전체에서 제거했습니다 — 앱(언어 선택기, 사전, 도움말 가이드, LLM 응답 언어), cvstart.org 랜딩(/uk/ 페이지, hreflang, 사이트맵 항목 없음), README.uk.md와 CHANGELOG.uk.md 및 모든 README·CHANGELOG의 번역 링크, 그리고 위키. 이제 프로젝트는 18개 언어를 제공합니다.
+
+### 참고
+- 우크라이나어로 설정된 브라우저나 저장된 `uk` 선택은 이제 영어로 열립니다. 우크라이나어 블록 번호(А–Ж, «Оцінка»)를 쓴 기존 보고서는 계속 올바르게 읽힙니다.
+- 의도적으로 변경하지 않음: 과거 CHANGELOG 항목과 영국(`UK`) 국가/위치 처리.
+
+
+## [1.271.34] — 2026-12-06
+
+### 수정
+- **Fix**: `GET /api/scan-results` no longer re-parses and re-annotates the whole `data/last-scan.json` on every call — the served snapshot is memoized on the mtime+size of `last-scan.json` and `profile.yml`. Concurrent scan/map mounts during Remote QA had pushed the production viewer past its V8 heap limit (systemd restart, 502 meanwhile).
+- **Fix**: the swarm cycle log copies every character of a prod-probe verdict (status, error text, answered version) from a constant alphabet, never from the network answer — CodeQL `js/http-to-file-access` #829/#830 closed.
+- **Site & README**: a video overview section (RU page → Russian video, every other locale → English) opens in the existing popup; the READMEs link the new overview video instead of the retired preview.
+
+### 참고
+- Deliberately NOT changed: the scan payload shape, paging and the 4000-row cap; other heavy endpoints (pipeline, reports, tracker) are untouched in this patch.
+
+
+## [1.271.33] — 2026-12-05
+
+### 수정
+- **Fix**: a reviewer timeout in the swarm is no longer treated as approval — an unreviewed change can no longer proceed to release without a verdict (as CAR-366 did).
+
+### 참고
+- Deliberately NOT changed: the reviewer's own criteria and prompts, and the manual (non-swarm) ship train — only how the orchestrator handles a timed-out review.
+
+
+## [1.271.32] — 2026-12-05
+
+### 수정
+- **Fix**: the swarm orchestrator no longer launches remote QA while production is still settling after a deploy, which produced 502s on every route; it now waits for the server to stabilise first.
+
+### 참고
+- Deliberately NOT changed: the deploy workflow and the remote QA checks themselves; only the moment the orchestrator starts remote QA moved.
+
+
+## [1.271.31] — 2026-12-05
+
+### 수정
+- **Added** trajectory graders to the workflow evals: `changed_paths` catches out-of-scope files and forbidden edits (user data, guard modules, workflows); `command_seen` requires each narrow test to run as `node --test <file>`, so a green gate cannot hide an undisciplined run.
+
+### 참고
+- Deliberately NOT changed: product code and the swarm orchestrator — the graders live in the eval harness only, and a live session is graded through `--trajectory <record.json>` on `node evals/workflow/run.mjs`.
+
+
+## [1.271.30] — 2026-12-05
+
+### 수정
+- **Fix** — the swarm orchestrator now cleans up worktrees and branches once a release is done, so finished work no longer piles up as endless stale worktrees and leftover branches in the repository.
+
+### 참고
+- Deliberately NOT changed: nothing is removed before a release is finished — in-flight task worktrees and branches are left alone, and pre-release behaviour stays as it was.
+
+
+## [1.271.29] — 2026-12-05
+
+### 수정
+- **Changed**: the swarm reviewer role now asks for counterexamples, provable findings and a check for tests bent to pass, so review findings can be verified; the orchestrator, README and tests were updated to match.
+
+### 참고
+- Deliberately NOT changed: the other swarm role prompts; this change touches only the reviewer role, the orchestrator, its README and tests.
+
+
+## [1.271.28] — 2026-12-05
+
+### 수정
+- **Added**: a round progress journal at `.swarm/progress.md`, written by the swarm orchestrator between executor rounds, so the run leaves a readable record of its progress instead of console output alone.
+
+### 참고
+- Deliberately NOT changed: how executor rounds themselves are dispatched (worktrees, branches, gates) and the Linear status flow; the journal only records progress and is not a new gate.
+
+
+## [1.271.27] — 2026-12-05
+
+### 수정
+- **Fix**: the swarm cycle now runs in an isolated worktree, and a guard between phases checks that HEAD is still the task branch, so no phase can quietly run against the wrong branch.
+
+### 참고
+- Deliberately NOT changed: the other role prompts (only the executor's is updated) and the application code itself — this is swarm tooling only, with no new dependency.
+
+
+## [1.271.26] — 2026-12-05
+
+### 수정
+- **Fix**: Greenhouse postings now give `content_filter` the full job text, office data is covered as well, and a `descriptions-omitted` marker plus clearer scan-summary wording shows when descriptions were left out.
+
+### 참고
+- Deliberately NOT changed: the `content_filter` matching rules themselves; only the job text Greenhouse hands to the filter.
+
+
+## [1.271.25] — 2026-12-04
+
+### 수정
+- **Fix** — Rippling postings spanning multiple offices now fold into one row (all locations kept) and carry the country in their location, so multi-site roles no longer fragment into separate scan rows.
+
+### 참고
+- Deliberately NOT changed: other scan sources — this folds only the Rippling board's multi-location rows; scanner-wide location handling stays untouched.
+
+
+## [1.271.24] — 2026-12-04
+
+### 수정
+- **Added** full-feed walking for the Teamtailor source: boards with more than 100 vacancies are now scanned completely, with locations, Remote markers and labels parsed into each job row.
+
+### 참고
+- Deliberately NOT changed: the `tracked_companies` entry format in portals.yml — existing Teamtailor entries keep working without any user edits.
+
+
+## [1.271.23] — 2026-12-04
+
+### 수정
+- **Added**: per-entry `title_filter` for tracked companies, a server-side workplace filter in the scan pipeline, and Washington DC location matching — filtering is no longer one-size-fits-all across all sources.
+
+### 참고
+- Deliberately NOT changed: the global filter semantics — entries in `portals.yml` without their own `title_filter` keep the existing global behavior, with no defaults added.
+
+
+## [1.271.22] — 2026-12-04
+
+### 수정
+- **Fix** — Repost detection now enforces a minimum span between listings and skips aggregator sources, closing pre-range drift that flagged unchanged jobs as reposts in scan history.
+
+### 참고
+- Deliberately NOT changed: aggregator boards themselves — they remain scan sources; only repost clustering skips them, and the duplicate-URL dedup key logic is untouched.
+
+
+## [1.271.21] — 2026-12-03
+
+### 수정
+- **Fix** Hardened the scanner transport: board-cache keys now include request headers, the private-address guard recognizes IPv6 transition forms, and Cloudflare-challenge pages fail loudly instead of parsing as empty boards.
+
+### 참고
+- Deliberately NOT changed: per-source fetch logic and cache eviction behavior — only cache keying, private-range validation and challenge detection were touched.
+
+
+## [1.271.20] — 2026-11-29
+
+### 수정
+- **Fix** — HTML stripping in `routes/auto-pipeline` and `routes/pipeline` could go quadratic on large input; new linear helpers in `html-to-text.mjs` replace it, and `cv-voice`/`jd-parse` now share them, so long job posts no longer stall the request.
+
+### 참고
+- Deliberately NOT changed: the strip semantics themselves — output text, sanitizer rules and route contracts stay byte-compatible, so no i18n string or caller had to move; only the internal algorithm changed.
+
+
+## [1.271.19] — 2026-11-29
+
+### 수정
+- **Fix** Lever, LandingJobs, RemoteOK, Remote.com and Recruitee now read workplace type (`workplaceType`) and salary more reliably, so scan rows from these five boards show where the job is done and what they pay; RemoteOK rows whose repaired title comes out empty are dropped (parent #7008, #7765, #7202, #7660, #7605, #7495).
+
+### 참고
+- Deliberately NOT changed: the adapters behind these five sources, the source registry counts and the scan UI; the change is in the five source parsers and their tests only.
+
+
+## [1.271.18] — 2026-11-29
+
+### 수정
+- **Fix** jobstreet Philippines now links to real posting paths, workable `/j/` URLs resolve, softgarden hrefs parse, and Greenhouse EU embed slugs are accepted, so these boards stop returning dead or missing jobs.
+
+### 참고
+- Deliberately NOT changed: the source registry counts and unrelated adapters; only these four board paths were corrected.
+
+
+## [1.271.17] — 2026-11-28
+
+### 수정
+- **Added** deeper SmartRecruiters board coverage: the page-walk cap rose from 100 to 300 pages (parent #7346), so very large tenants are scanned further before truncation instead of silently ending early.
+
+### 참고
+- Deliberately NOT changed: every other source keeps its existing page cap — only SmartRecruiters follows parent #7346; no pagination shape, page size, or request settings were touched.
+
+
+## [1.271.16] — 2026-11-13
+
+### 추가
+- **rexx-systems — 새로운 스캔 소스** (Rexx Systems 커리어 사이트; 레지스트리 **141 = 136 EN + 5 RU · 136 adapters**). rexx 포털은 고용주의 브랜드 호스트(jobs.employer.com, karriere employer.de — rexx 클라우드로의 CNAME)에서 운영되므로 **명시적 핀 전용**입니다: portals.yml에 `provider: rexx` + `careers_url`을 연결합니다; 아무것도 자동 클레임하지 않습니다. 탐색은 `stellenangebote.html` 목록(구형·신형 스킨 모두)을 읽고, 원시 행 수로 페이지를 넘기며, 반복 페이지를 감지하고, 날짜는 RSS 피드에서 최선을 다해 읽고, 200페이지를 상한으로 두며, 가져오기 오류 시 부분 결과를 유지하고, 잘림을 표시합니다(`page-cap` / `fetch-error` / `repeat-page`). 커버리지 98.5 % 라인 / 93.1 % 분기 — 예외 없이 기준선 위. (CAR-270, parent #6946)
+- **Lever 급여** — 공고의 `salaryRange`가 이제 Ashby와 동일한 연율화 기준(주 40시간 · 52주/년)으로 직무 급여에 읽힙니다: 시간당 ×2080, 일당 ×260, 주당 ×52, 월당 ×12, 연간 ×1; 한쪽만 있는 범위는 누락된 경계를 채우고, 경계는 정렬되며, 알 수 없는 구간은 급여를 끕니다(추측하지 않음), 통화는 정규화됩니다. Lever 보드의 파이프라인 `comp` 열을 채웁니다. (CAR-271, parent #6907/#6922)
+- **Workable + BambooHR `listingIdentity`** — 공고가 위젯 쇼트코드 / BambooHR 테넌트 + job id(parent #6966/#6955)에서 만들어진 ATS 고유 식별자 `{ats_provider, board_slug, posting_id}`를 전달하며, v1.271.13에서 출시된 SmartRecruiters/JOIN 계약과 일치합니다. 불투명 id 규칙: 잘라내기 없음, 대소문자 접기 없음, 숫자 강제 변환 없음, 비정준 id는 URL 중복 제거로 폴백. (CAR-272/CAR-273)
+
+### 수정
+- **Avature 탐색** (#6971): 자체 스킴을 지닌 href(`javascript:`, `data:`, `mailto:`)는 버려집니다 — http(s)만이 채용 링크입니다; 그리고 페이지 정체 검사가 진짜 빈 페이지(정지)와 링크가 모두 버려진 페이지(전진 — 오프셋이 이동했으므로 탐색이 계속됩니다)와 반복 페이지(정지)를 구분합니다. 이전에는 링크가 모두 버려진 카드 페이지가 탐색을 조기에 끝냈습니다. (CAR-274)
+- **Gupy 기밀 페이지** (#6892): 기밀 커리어 페이지가 이제 Gupy의 자리표시자 `confidencial_logo.png`와 /confidencia/i에 일치하는 테넌트 서브도메인으로도 버려집니다 — 검색 페이로드는 이를 표시하지 않고 이름은 자유 텍스트입니다. (CAR-275)
+
+### 참고
+- parent 델타(32개 커밋, `da28ef95..eaa74c4b`)에서 포트하지 않음: **인도(modes/in/)** 및 **오스트리아(modes/at/)** 마켓 레이어 — parent 측 평가 프롬프트이며 web-ui는 modes로 셸을 실행하지 않습니다; **대시보드 Inbox 탭**과 기타 `web/` 수정 사항 — parent 자체의 Go 대시보드/Next 앱이며 이 SPA가 아닙니다; **greenhouse/ashby/lever 비보드 throw** (#6918) — web-ui는 v1.242.0부터 `_shape.mjs`를 통해 잘못된 형태의 200에서 throw해 왔으며 upstream이 뒤늦게 따라잡았습니다; **seek_searches 오타 등록** (#6948) — web-ui에는 seek_searches 리더가 없습니다; **pracecz 테스트 복원** (#6957) — web-ui에는 pracecz 소스가 없습니다; evaluator/batch/latex/backup/updater/cv-facts 수정 사항 — 이 저장소가 실행하지 않는 parent CLI 도구입니다.
+- 이 웨이브는 6-에이전트 스웜(포트 단위당 하나, 서로소인 파일 소유권, 워크트리 + red→green)이 실행했으며, 공유 레지스트리/게이트 파일 위에서 하나의 오케스트레이터 패스로 통합되었습니다.
+
+## [1.271.15] — 2026-11-12
+
+### 수정
+- **CAR-269 종료: 커버리지 부채 상환 및 예외 제거** — 파일별 커버리지 기준선에서 예외였던 모든 파일이 이제 실제로 그 위를 측정합니다: `jd-parse` 78.77 → 98.62 % 분기, `sources/talentlink` 85.49 → 100 %, `sources/tkms` → 100 %, `portals/adapters/tkms` 88.89 → 100 %, `_salary-text` 88.57 → 100 %, `posting-close` 92.94 → 100 %, `states` 95.65 → 100 % (Node 22와 Node 20에서 검증). coverage-baseline 예외 목록은 더 이상 제품 소스를 하나도 담고 있지 않습니다. 구조적으로 죽은 방어 분기에는 근거와 함께 `node:coverage ignore` 마커가 붙습니다. (+39 테스트)
+
+### 참고
+- 의도적으로 변경하지 않음: 소스 파일 로직은 하나도 건드리지 않았습니다 — 이번 웨이브는 테스트와 세 개의 coverage-ignore 마커입니다; 레지스트리, 스캔 흐름, 엔드포인트는 v1.271.14와 정확히 동일하게 동작합니다.
+
+## [1.271.14] — 2026-11-12
+
+### 수정
+- **v1.271.13 재발행** — v1.271.13 태그가 배포 도중에 다시 잘렸습니다(`_salary-text.mjs` 커버리지 예외가 태그와 배포 사이에 반영되어), 프로덕션 체크아웃에 캐시된 태그와 경합이 발생했습니다: 다른 모든 검사는 초록이었지만 프로덕션은 v1.271.12에 머물러 있었습니다. 이 릴리스는 동일한 콘텐츠에 그 예외를 더해 담고 있으며, 프로덕션 체크아웃이 한 번도 캐시하지 않은 태그에서 잘렸습니다.
+
+### 참고
+- 의도적으로 변경하지 않음: v1.271.13에서 문서화된 no-port 외에는 없음(**Workable** 피드 워커, **Google**은 이미 패리티); 스캔 필터링과 중복 제거, 레지스트리 카운트(140 = 135 EN + 5 RU · 135 adapters)는 v1.271.13이 출시한 그대로 유지됩니다.
+
+## [1.271.13] — 2026-11-12
+
+### 추가
+- **career-ops 업스트림 `d8b292df` 기준 parent-sync 웨이브**(fork의 마지막 동기화 이후 업스트림 커밋 88개; fork는 `da28ef95`로 푸시, 다이버전스 방어 완료): **Ashby** — 공고 API에 자체 64 MB 본문 상한과 embed 목록 폴백(#6674); **SmartRecruiters** — 옵트인 `max_pages` 상향(100으로 클램프)과 페이싱, 재시도, 잘림 경고, page-cap 태그, 재게시에도 안정적인 `listingIdentity`(#6799/#6936); **SuccessFactors** — public-https 호스트 가드, 옵트인 `max_pages`/`max_jobs` 상한(400/10000), 잘림 경고(#6697); **Amazon** — 보고된 히트 수로 탐색 범위 제한, 100페이지 상한, 상한 컷은 partial로 표시(#6938); **Join** — 정수 job id에서 파생된 재게시에도 안정적인 `listingIdentity`(#6950); **OracleCloud** — 보고된 `TotalJobsCount`에서 페이지 예산 자동 산정; **Darwinbox** — 호스트 핀 확대, 읽지 않은 총계는 더는 인용하지 않음; **Jobstreet/SEEK** — `au.seek.com` API 원점 이전을 따르되 레거시 호스트 상세 링크는 유지; **Platsbanken/TheHub/A16z/Arbeitnow/Greenhouse** — id 강제 변환, 첫 페이지 실패 시 partial 표시, `/offices` 인리치먼트 상한.
+- **스캐너 상한**: 엔트리별 `max_response_mb`(receiver 보존), strict 불리언에서 오는 workplace-policy 중복 제거 스위치(#6784), 시간 제한으로 중단된 스캔이 이미 찾은 역할을 유지함을 고정하는 테스트(#6779).
+- **새로운 공유 salary-text 헬퍼**(`_salary-text.mjs`) — 프로바이더 재사용을 위한 parent의 급여 파싱(노르딕 및 중국어 형식 포함).
+
+### 수정
+- **CodeQL 웨이브**: `jd-parse.mjs`의 죽은 조건문과 사용되지 않는 match 변수를 원천에서 정리; URL 모양 테스트 니들을 정확한 셀/토큰 일치로 교체; 사용되지 않는 import 제거; 선언 전에 사용되던 release-manager 변수(스웜의 다음 릴리스를 크래시시킬 뻔한 문제) 수정.
+
+### 참고
+- 의도적으로 변경하지 않음: **Workable**(parent의 변경은 parent 자체의 `scan-ats-full` 피드 워커에 있음 — 문서화된 no-port), **Google**(이미 패리티), 스캔 필터링과 중복 제거, 레지스트리 카운트(140 = 135 EN + 5 RU · 135 adapters 불변).
+
+## [1.271.12] — 2026-11-12
+
+### 수정
+- **`#/scan` 페이지의 마운트 시점 페이로드에 상한이 생겼습니다** — 프로덕션 perf 프로브는 검색 페이지의 두 데이터 엔드포인트를 1.9초 / 3.77MB(`/api/scan-results`)와 4.6초 / 2.97MB(`/api/scan/reposts`)로 측정했습니다. 페이지는 방문할 때마다 약 6.5초의 API 시간을 기다렸습니다. 두 가지 모두 렌더링되는 내용을 바꾸지 않고 수정되었습니다. 각 행의 `description`은 이제 서버 측에서 4000자로 제한됩니다 — 이는 SPA가 이미 적용하던 슬라이스와 정확히 같아서, 행은 바이트 단위로 동일하게 렌더링되고 와이어는 클라이언트가 버릴 설명을 더는 실어 나르지 않습니다. 그리고 리포스트 클러스터링은 스캔 히스토리의 mtime+크기+윈도우를 기준으로 메모이즈되어, 비용이 큰 처리는 페이지 마운트마다가 아니라 히스토리가 변경될 때 한 번씩 실행됩니다. perf 프로브는 이제 스캔 페이지의 엔드포인트(`/api/scan-results`, `/api/scan/sources`, `/api/scan/reposts`, `/api/portals`)도 다루므로, 이 영역의 회귀는 일화가 아니라 측정치로 기록됩니다. (+5 테스트, tests/scan-wire-weight.test.mjs)
+
+### 참고
+- 의도적으로 변경하지 않음: `/api/pipeline` 엔드포인트는 그대로 유지됩니다(CAR-250 데이터 오너 설계 작업, 프로덕션에서 약 1.9초 / 1.28MB, 문서화됨). 스캔 필터링, 중복 제거, 리포스트 감지 알고리즘은 손대지 않았습니다 — 바뀐 것은 와이어가 끊기는 지점과 계산이 다시 실행되는 시점뿐입니다.
+
+
+## [1.271.11] — 2026-11-12
+
+### 수정
+- **Fix** — Liveness checker now recognizes Norwegian closure banners (#6788), so expired Norwegian postings stop reading as live and resurfacing in scans; new tests cover this plus scanner snapshot-safety cases (#6757, #6784, #6779).
+
+### 참고
+- Deliberately NOT changed: the hard/soft expiry tiering — a soft Norwegian banner still loses to a visible Apply button, and no new scan sources or filters were added.
+
+
+## [1.271.10] — 2026-11-12
+
+### 수정
+- **Added** script-rendered JD rescue for evaluate/auto-pipeline: JSON-LD `JobPosting` and embedded-JD extraction (`jd-parse.mjs`), Cloudflare-challenge refusal in liveness, Bokmål ATS headings, and `positioning_band` scoring support.
+
+### 참고
+- Deliberately NOT changed: the network transport — JD prefetch has no browser/headed fallback; it rides the existing SSRF-safe `safeGet` fetch, whose DNS-pinned transport remains the egress guard.
+
+
+## [1.271.9] — 2026-11-12
+
+### 수정
+- **Fix**: the oraclecloud scanner now pins the canonical entry host, so scans fetch only genuine Oracle Cloud careers boards — no stray or wrong-tenant oracle hosts — with tests locking the pin (#6635 fork parity).
+
+### 참고
+- Deliberately NOT changed: how per-company oraclecloud entries are configured in portals.yml — the change only tightens host validation, not scan filters, pagination, or any other provider.
+
+## [1.271.8] — 2026-11-12
+
+### 추가
+- **Talentlink** 스캔 소스 (parent #6790, CAR-258) — Lumesse TalentLink 채용 사이트: `*.talentlink.com` 계열 호스트에서 테넌트 채용 오리진을 자동 감지하며 `provider: talentlink`로 재정의 가능; 레지스트리 **139 → 140 = 135 EN + 5 RU · 어댑터 135**; 카운트 게이트 재생성.
+- **Google 스캔 소스 `max_pages` 옵트인** (parent PR #6761, CAR-258): 결과 첫 페이지 이후의 페이지네이션, 항목별 옵트인.
+
+### 수정
+- 스웜 오케스트레이터가 홀더 PID가 죽어 있는 오래된 single-flight 잠금을 인수합니다(죽은 오케스트레이터가 더 이상 다음 모든 실행을 막지 않음), 그리고 실행자의 develop 프롬프트가 정확한 Linear 이슈 식별자를 고정합니다(잘못된 이슈의 diff는 자동 리뷰 RETURN).
+
+### 참고
+- 의도적으로 변경하지 않음: 스캔 필터링, 스코어링, portals.yml 또는 사용자 레이어 구성 일체. 이 릴리스의 ×18 로캘 체인지 로그 본문은 영어와 동일한 텍스트를 담고 있습니다 — 머리말의 번역 대기 노트로 커버됩니다; 번역 일괄 작업은 후속 과제입니다 (CAR-269).
+
+## [1.271.7] — 2026-11-11
+
+### 수정
+- **Added**: the Apple scan source now walks Apple's full careers board instead of only the newest page, so older-but-open roles surface in scans; expanded source tests lock in the new walk.
+
+### 참고
+- Deliberately NOT changed: scan filtering and dedup — full-board Apple rows still flow through the same title/location filters and dedup keys as every other source.
+
+## [1.271.6] — 2026-11-11
+
+### 수정
+- **Added** scanner-wave parent-sync: repost detection folds regional title variants, scans re-admit seen postings after a recheck_after_days window, reverse-pipeline writes gain a lock, and HTML entities decode in attribute mode via a new shared entity table.
+
+### 참고
+- Deliberately NOT changed: scan filtering, scoring, portals.yml, or any user-layer configuration — this wave touches scanner internals and shared decoding only; existing scan history, snapshots and tracker data are untouched.
+
+## [1.271.5] — 2026-11-11
+
+### 추가
+- **Tes** 스캔 소스 (parent #6685, CAR-257) — 영국 및 국제 교직 구인 공고 (tes.com/jobs): 공개 tRPC 검색 엔드포인트를 순회하는 보드 전체 `provider: tes` 항목 (페이지당 50건, 날짜 순 정렬, id 중복 제거), 선택적 `keywords`/`max_pages` 항목 키, SSRF 호스트 핀 + `redirect:'error'`, 표준 잘림 태그. 레지스트리 **138 → 139 = 134 EN + 5 RU · 어댑터 134**; 카운트 게이트는 라이브 레지스트리에서 재생성; 도움말 §17 + CONTEXT.md 카운트 ×19 갱신.
+
+### 수정
+- **cryptocurrencyjobs** (parent #6746, CAR-257): 피드의 한 문장 티저 템플릿이 더 이상 설명 비슷한 텍스트로 내보내지지 않습니다 — en-scanner 콘텐츠 필터는 `description ?? snippet`을 읽으므로, `content_filter.positive`를 설정한 사용자에게는 티저가 보드의 모든 공고를 탈락시키는 원인이 됩니다.
+- **스캔 소스 세 곳** (CAR-265): startup-jobs는 더 이상 티저 목록에서 멈추지 않고, hackernews는 공유 HTTP 컨텍스트를 통해 가져오며, platsbanken는 조용히 일찍 끝내는 대신 잘린 보드를 보고합니다.
+- **스웜 인프라** (릴리스 도구): 실행자의 develop 프롬프트가 이제 정확한 Linear 이슈 식별자를 고정합니다(잘못된 이슈의 diff는 자동 리뷰 RETURN — CAR-258 라이브 회귀), 그리고 오케스트레이터는 홀더 PID가 죽어 있는 오래된 single-flight 잠금을 다음 모든 실행을 중단하는 대신 인수합니다.
+
+### 참고
+- 의도적으로 변경하지 않음: oraclecloud (#6690)와 apple (#6452) 부모 수정은 v1.271.3부터 이미 존재함이 확인되었습니다 (parent 298d2282 — 델타 없음); CAR-265의 map/scan-layout 테스트 편집은 테스트 전용 커버리지입니다; CAR-258/262/263/264/266/267/268은 다음 스웜 주기를 위해 대기열에 남아 있습니다.
+
+## [1.271.4] — 2026-11-10
+
+### 수정
+- **CodeQL alert wave closed at source (6 alerts)**: 2 high file-system-race patterns removed by review (`tests/robots-check.test.mjs` unused origin+import, `tests/sources-turbohire.test.mjs` unused import), `GET /api/pipeline` now rate-limited, a provably-true conjunct dropped in adp-workforcenow, URL-substring assertions switched to anchored regexes in posting-close tests.
+
+### 참고
+- Deliberately NOT changed: product behavior — every fix is lint/security-hygiene; tests 8126 unchanged.
+
+
+## [1.271.3] — 2026-11-10
+
+### 수정
+- **Parent-sync wave (career-ops @ 298d2282): 3 new scan providers — TurboHire, ADP Recruiting Management (myjobs), generic sitemap boards (#6712, #6678, #6631)** — registry 135 → 138 (133 EN + 5 RU): sources + adapters + CI-isolated suites; count gates regenerated from the live registry.
+- **Provider-fix wave:** jobicy walks the whole feed with geo/industry/tag filters (#6612); workday reads the true board size ignoring a slice's own applied facets (#6672); adp-workforcenow propagates careers_url lang (#6679); applicantpro reads the close day from the tenant's validThrough shape (#6716); mokahr reads tenants the old robots.txt rule skipped (#6726); computrabajo sends the newest-first sort on every path (#6739); apple keeps the country on a location (#6452); dover/oraclecloud/platsbanken diff-level parity.
+- **Scanner wave:** partly-read boards report `partial` instead of `reachable` (#6636); boards failed on a transient error retry once after the sweep (#6675); a posting's close date is kept and shown in the pipeline (#6597); uppercase ISO codes match case-sensitively in location lists (#6616); robots-check ported with its suite.
+
+### 참고
+- Deliberately NOT changed: /api/pipeline payload; the telegram providers (ADR-0002 fork divergences defended — Unicode LOCATIONISH_RE kept, telegram.mjs kept despite upstream deletion); community-asks / update-system / robots-policy rule 6 (parent-side, no web-ui counterpart).
+
+
 **career-ops-ui** 의 모든 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 를 따르며, 버전은 [Semantic Versioning](https://semver.org/) 을 준수합니다.
 
-번역: [🇬🇧 English](CHANGELOG.md) · [🇪🇸 Español](CHANGELOG.es.md) · [🇧🇷 Português](CHANGELOG.pt-BR.md) · [🇯🇵 日本語](CHANGELOG.ja.md) · [🇷🇺 Русский](CHANGELOG.ru.md) · [🇨🇳 简体中文](CHANGELOG.zh-CN.md) · [🇹🇼 繁體中文](CHANGELOG.zh-TW.md) · [🇫🇷 Français](CHANGELOG.fr.md) · [🇵🇱 Polski](CHANGELOG.pl.md) · [🇺🇦 Українська](CHANGELOG.uk.md) · [🇩🇰 Dansk](CHANGELOG.da.md) · [🇸🇦 العربية](CHANGELOG.ar.md) · [🇩🇪 Deutsch](CHANGELOG.de.md) · [🇮🇹 Italiano](CHANGELOG.it.md) · [🇹🇷 Türkçe](CHANGELOG.tr.md) · [🇮🇳 हिन्दी](CHANGELOG.hi.md) · [🇻🇳 Tiếng Việt](CHANGELOG.vi.md)
+번역: [🇬🇧 English](CHANGELOG.md) · [🇪🇸 Español](CHANGELOG.es.md) · [🇧🇷 Português](CHANGELOG.pt-BR.md) · [🇯🇵 日本語](CHANGELOG.ja.md) · [🇷🇺 Русский](CHANGELOG.ru.md) · [🇨🇳 简体中文](CHANGELOG.zh-CN.md) · [🇹🇼 繁體中文](CHANGELOG.zh-TW.md) · [🇫🇷 Français](CHANGELOG.fr.md) · [🇵🇱 Polski](CHANGELOG.pl.md) · [🇩🇰 Dansk](CHANGELOG.da.md) · [🇸🇦 العربية](CHANGELOG.ar.md) · [🇩🇪 Deutsch](CHANGELOG.de.md) · [🇮🇹 Italiano](CHANGELOG.it.md) · [🇹🇷 Türkçe](CHANGELOG.tr.md) · [🇮🇳 हिन्दी](CHANGELOG.hi.md) · [🇻🇳 Tiếng Việt](CHANGELOG.vi.md)
 
-> **i18n 노트** — 이 파일은 완전히 한국어로 번역되었습니다. 모든 버전 항목의 본문이 출판 등급의 한국어로 제공되며, 영어 본문 임시 대체 표기는 더 이상 사용되지 않습니다.
 
-> ⏳ **참고** — 이 파일은 이제 전체 릴리스 이력을 담고 있습니다. v1.12.0 이전의 6개 항목은 영어 원문 그대로 수록되어 있습니다(번역 대기).
 
 ---
+
+
+## [1.271.2] — 2026-11-08
+
+### 수정
+- **/api/map/jobs의 pipeline 섹션이 최신 1000개 행으로 제한됩니다 (CAR-250)** — v1.271.1의 트래커 slim화로 ~300 KB가 줄었지만 수정 후 probe는 여전히 4.4 MB를 측정했습니다: 진짜 무게는 수명이 긴 pipeline.md이며, 그 모든 행이 `parsePipelineRows`를 통해 payload로 흘러갑니다(프로덕션 크기의 파일에는 수천 개의 오래된 행이 쌓입니다). pipeline 섹션은 이제 기본적으로 최신 1000개 행을 보냅니다(가장 최신 인박스 — 스캐너가 뒤에 추가합니다), 실제 개수는 `pipelineTotal`에서 보고되며, `?pipeline=all`이 모든 행을 복원합니다. 행별 `titleFit` 계산은 이제 전송되는 섹션에만 실행됩니다.
+
+### 참고
+- 지도 클라이언트는 핀을 그리고 가져온 목록 안에서 검색하므로, 유용한 집합은 최근 인박스입니다; 파이프라인 뷰(`#/pipeline`)가 전체 히스토리 작업의 표면이며 의도적으로 변경하지 않았습니다.
+- 오래된 파이프라인을 비우는 것은 여전히 운영자의 행동입니다(pipeline v2의 대량 discard); 제한은 앱 측 방어 장치이며 데이터 변경이 아닙니다.
+
+## [1.271.1] — 2026-11-07
+
+### 수정
+- **/api/map/jobs 기본 slim화 (CAR-249)** — 이 엔드포인트는 프로덕션에서 가장 무거운 페이지 로드였습니다(perf probe로 측정한 4.6 MB): 파싱된 트래커 행이 지도 뷰가 절대 읽지 않는 긴 Notes 셀과 원시 마크다운 Report/PDF 컬럼을 함께 실어 보냈습니다. 이제 페이로드는 각 트래커 행을 지도가 소비하는 11개 필드로 프로젝션합니다(num/company/role/status/score/scoreNum/url/href/location/workplace/reportPath — 노트는 프로젝션 전에 서버 측에서 `workplace`로 접힙니다); `?full=1`을 쓰면 필요한 모든 소비자를 위해 파싱된 모든 컬럼이 복원됩니다. 파이프라인 행은 이미 slim했으며 변경되지 않았습니다.
+
+### 참고
+- 의도적으로 변경하지 않음: /api/pipeline (1.2 MB) — 그 행들은 파이프라인 인박스 뷰의 작업 집합이며 전부 소비됩니다; 거기에 slim 프로젝션을 적용하는 것은 별도의 결정입니다.
+
+## [1.271.0] — 2026-11-07
+
+### 추가
+
+- **커리어 작업 칸반 (`#/tasks`, 성장 그룹)** — 지원 트래커 옆의 개인 작업 보드, flow 스타일 칸반 형태: 실시간 개수가 표시되는 세 개의 열(백로그 / 진행 중 / 완료), 카드는 우선순위 점(높음/보통/낮음)과 최대 8개의 태그 칩을 가집니다; 열 사이의 드래그가 상태 변경입니다(하나의 정규 `PUT /api/tasks/:id`, 낙관적 업데이트 — 실패 시 되돌리기 + 토스트); 포커스된 카드에서의 키보드(←/→ 이동, Enter로 모달 열기); 900px 미만 모바일에서는 카드별 상태 셀렉트로 이동; 열별 «+»로 해당 열에 바로 생성; 상세 모달에서 제목/메모/우선순위/태그 편집 및 확인 후 삭제; 모든 것은 즉시 `data/career-tasks.json`에 저장됩니다(사용자 레이어, `withFileLock` + 원자적 쓰기, 모든 변경에 rate limit). i18n 키 24개 ×19; 도움말 §27에 «커리어 작업 보드» 섹션 추가 ×19 (H3 131 → 132); README ×19에 보드 문서화.
+
+### 수정
+
+- **CodeQL 22차 웨이브** — HireHive 스위트의 앵커 없는 assertion 정규식을 단순 `includes` 검사로 교체; Avature의 죽은 `if (absolute)` 래퍼(상대 분기의 모든 경로가 해결되거나 계속됨) 제거; 사용되지 않는 `existsSync` 임포트(auto-pipeline)와 사용되지 않는 `entryUrl` 헬퍼(aldi-nord) 삭제; 리포트/jd 아카이브 쓰기(#777/#778/#779/#755)는 부모의 필수 아카이브 설계로 문서화 — 무해화 + 크기 제한된 콘텐츠, 결정적 경로(머지 후 사유와 함께 기각).
+- **README 배너 체인** — EN 리드가 v1.269.2에 멈춰 있었습니다(×18 미러는 최신); 이제 실제 이전 체인과 함께 릴리스 리드로 교체.
+- **프로덕션 지연 시간 관측 가능성** — remote-qa에 `perf` 디스패치 추가: `scripts/remote-qa/perf-probe.mjs` (핫 엔드포인트당 5회 측정 라운드, TTFB/total/bytes 중앙값, 2000ms 초과 SLOW 엔드포인트에서 exit 1)가 인증 시크릿이 있는 프로덕션 환경에서 실행됩니다.
+
+### 참고
+
+- 작업 보드는 트래커의 퍼널을 건드리지 않고 함께 제공됩니다 — 두 보드, 두 데이터셋: 지원은 계속 정규(`data/applications.md`)이며 개인 작업은 `data/career-tasks.json`에 삽니다; 어느 쪽도 다른 쪽에 쓰지 않습니다.
+- 보드는 자신의 저장소만 읽고 씁니다; LLM 호출 없음, 스캔 결합 없음.
+
+## [1.270.0] — 2026-11-07
+
+### 추가
+
+- **스캔 소스 6개 신규(레지스트리 135 = 130 EN + 5 RU · 130 adapters)** — **ALDI Nord**(단일 회사 프로바이더, 테넌트별 상세 페이지, 완전한 중단 사유 메커니즘), **HiBob**(테넌트 보드 `<tenant>.careers.hibob.com`, 구인 API 요청 한 번), **HireHive**(`<tenant>.hirehive.com` v2 구인 API; 이후 페이지 실패는 하우스 계약대로 부분 결과를 유지), **Factorial**(factorial 도메인 계열의 테넌트 커리어 사이트, CSP에서 유도된 허용 목록, 도메인 간 테넌트 매칭), **Polymer**(careers-API 워크; RAW 길이 정지 + 커버링 카운트 가드로 데모 테넌트의 거짓 `total`이 실제 보드를 끝내지 못함), **Remote**(apply.remote.com의 자체 ATS; `closed`/접수-중단 행은 떨어지고 본 적 없는 상태는 절대 떨어지지 않음 — 그리고 지역 코드는 보존되면서 동시에 풀네임으로도 쓰여 어느 쪽 어휘든 로케이션 필터와 일치).
+- **스캐너가 보드 전체를 읽습니다**: Consider는 보드 자체의 `meta.sequence`를 통해 카탈로그 전체를 순회하며 페이지별 재시도와 하드 캡 경고를 갖춥니다(~10개 구인의 첫 페이지가 스캔 전부였습니다); 국가 전용 로케이션 필터가 도시 목록을 넓히지 않고 전 세계 레이블(`worldwide`, `remote (worldwide)`)을 수용합니다; portals.yml 항목은 `timeout_ms`로 요청 타임아웃을 올릴 수 있습니다; `CAREER_OPS_HTTP_TIMEOUT_MS`는 요청마다 읽히므로 부팅 후 `.env` 설정이 동작합니다; 스캔 동시성은 구성 가능합니다(`CAREER_OPS_SCAN_CONCURRENCY` / `CAREER_OPS_SCAN_HOST_CONCURRENCY`, 기본값은 기존대로 32/10).
+- **Telegram strict 소스가 실세계 파싱을 익힙니다** — Habr Career 구인 링크(구인은 `/vacancies/<id>`뿐; 프로필·목록·검색은 거부), 네 가지 위치 기반 고용주 형태(`Employer ищет …`, `Title в Employer`, 두 번째 줄의 `Employer is a …`, 급여 뒤의 고용주)와 역할/부문/부서/형식/인물/장소 캡처 거부 규칙, 그리고 발주처를 숨기는 대리점 표현(«название компании-заказчика не раскрыто»)은 게시물을 탈락시킵니다.
+- **구인 설명이 6개 보드에서 더 콘텐츠 필터에 도달합니다** — RemoteOK, Remotive, We Work Remotely, Working Nomads, Jobspresso(WordPress 발췌가 아닌 게시물 전문)와 Arbeitnow가 이제 설명을 실어 나릅니다; NoDesk 제목은 이중 이스케이프된 앰퍼샌드를 디코딩하고, Jobicy는 행을 빈 것으로 판정하기 전에 HTML 엔티티를 디코딩합니다.
+
+### 수정
+
+- **Avature**가 쿼리 스타일 `/JobDetail?jobId=` 링크와 `article` 클래스가 첫 번째가 아닌 카드를 수용합니다(Deloitte USI); **Arbeitsagentur**가 슬래시를 포함한 참조 번호를 끝까지 작동하게 유지합니다(나가는 URL은 이중 인코딩하고, liveness 단계는 한 번 디코딩해 실제 refnr와 비교합니다); **Getro**는 `getro_max_pages`가 보드를 잘라냈을 때 경고하고 보드가 실제로 끝났을 때는 침묵합니다.
+- **기여자 목록** — goldbillka가 ×19 README에 합류, ta/vi에 아바타 카드 추가, 릴리스 배지 갱신.
+
+### 참고
+
+- 부모가 추가한 보드-본문-캡 폴백에는 web-ui 대응물이 없습니다: 이 스캐너의 트랜스포트에는 본문 크기 캡이 없습니다(읽기는 요청 예산으로 한정되며 크기 실패로는 결코 아님) — 문서화된 no-port.
+- verify-portals 프로브 타임아웃 수정은 no-port입니다: 헬스 표면은 ATS 보드 API가 아니라 `careers_url` 페이지를 프로브합니다.
+- Telegram strict는 유니코드 경계 `LOCATIONISH_RE`를 유지합니다 — 포크 분기는 그대로입니다.
+
+## [1.269.2] — 2026-11-07
+
+### 수정
+
+- **동시 리포트 저장이 서로를 덮어쓰지 않습니다(리뷰 후속)** — 리포트 저장이 `server/lib/report-save.mjs::saveReportExclusive` 로 이동했습니다: 첫 시도와 에포크 서픽스 디듀프 경로가 모두 커널 수준 배타적(`wx`)입니다; 같은 slug을 저장하는 두 개의 병렬 파이프라인은 각자 자기 파일과 자기 이름을 돌려받습니다(기존 폴백 쓰기는 평범한 `w`였고 에포크 서픽스 리포트를 덮어쓸 수 있었습니다). 레이스 계약은 이제 소스 문자열에 고정하는 대신 행동적으로(BEHAVIORALLY) 증명됩니다(새 쓰기 / 절대 덮어쓰기 없음 / 서로 다른 slug / 512 KB 상한).
+- **수동 리포트 저장 라우트가 check-then-write 창을 닫습니다** — `overwrite` 없는 `POST /api/reports`가 이제 배타적으로(`wx`) 쓰고, 도중에 나타난 slug에 동일한 409를 내보냅니다; 의미는 그대로(스위트 그린).
+- **README 배너 체인** — EN README의 «최신 릴리스» 블록이 여전히 v1.268.0을 알리고 있었습니다(×18 미러는 최신이었고, v1.269.0/1 팬아웃에서 EN 소스 오브 트루스가 빠졌습니다). 이제 배너 규칙에 따라 v1.269.1이 리드 + v1.269.0이 이전입니다.
+
+### 참고
+
+- `jds/` 캡처 쓰기는 변경되지 않습니다: 에포크 서픽스 이름은 구조적으로 충돌이 없고, sanitize+바운드 콘텐츠 계약(CodeQL #755)은 이미 v1.268.1에 착지했습니다.
+- 테스트 수 7699 → **7704** (+5: 행동적 리포트 저장 스위트).
+
+## [1.269.1] — 2026-11-07
+
+### 추가
+
+- **Help ×19: 칸반 퍼널 + 상세 통계** — v1.269.0의 두 기능이 모든 헬프 번들에 문서화되었습니다(§11 Tracker «칸반 퍼널 보드»: 테이블/퍼널 토글, 낙관적 드래그 + 되돌리기, 키보드, 노트/인터뷰 모달; §26 Statistics «상세 통계»: 통화 셀렉터, 기간 윈도, 검색 + AND 패싯, 4개 차트, 드릴다운); H3 패리티 게이트 129 → **131**.
+- **라이브 검증 (CAR-239)** — evaluate-locale-parity + evaluate-repeatability를 실제 corpus/프로바이더(openrouter/deepseek-v3.2)에 대해 LIVE 실행: 19개 로캘 스프레드 **0.0**(게이트 ≤ 0.5), 로캘 내 반복 스프레드 **0.0 ×3**(게이트 ≤ 0.2), 스코어링 캐시 적중 27/28 호출, ~34k 캐시된 토큰, 워밍 상태 ≈$0.006/eval. 수치: docs/sdd/specs/2026-11-07-live-eval-numbers.md.
+
+### 수정
+
+- **프로드 지연 꼬리 (CAR-236)** — SPA가 모든 내비게이션에서 모든 트래커 행을 실어 보내는 일을 그만둡니다: 마운트당 하나의 공유 트래커 읽기(tracker/pipeline/stats는 각각 2–3회 호출), 테이블은 서버 측 페이지네이션(`?page&pageSize=200&status` — 시드 250행: 1페이지 = 200, 2페이지 = 50), 퍼널 보드는 마운트당 하나의 전체 행 읽기를 유지, 퍼널/스테이지 카운트는 서버의 전체 이력 `funnel` 페이로드를 탑니다.
+- **tracker-v2 Playwright 라벨 갱신** — 스위트가 CAR-237 이전의 «Kanban» 탭 라벨에 고정되어 있었습니다; 출시된 «Воронка/Funnel» 계약으로 갱신.
+
+### 참고
+
+- 트래커 테이블의 텍스트/스코어/commute 필터는 현재 페이지 내에서는 클라이언트 측 그대로입니다(범위 변경 없음); 전체 이력 수치는 서버의 `funnel` 페이로드에서 옵니다.
+- 헬프 번들의 H3 게이트가 올라갔습니다(129 → 131) — 그 수는 고정 계약이지 소프트 타깃이 아닙니다.
+
+## [1.269.0] — 2026-11-06
+
+### 추가
+
+- **칸반 퍼널 보드 (CAR-237)** — `#/tracker`에 «Воронка» 뷰가 생깁니다: 열 = 표준 상태, 카드는 열 사이를 드래그합니다(HTML5 DnD + 키보드 ←/→ + 모바일 상태 셀렉트), 모든 이동은 표준 `POST /api/tracker/status`입니다; 카드별 모달이 노트와 인터뷰 시간을 유지합니다(Notes 셀에 기록). 메커니즘은 Fighter90/flow에서 조사했습니다(낙관적 이동 + 되돌리기, 드롭 아웃라인, keyboard-first). 테이블 뷰는 두 번째 탭으로 유지됩니다.
+- **상세 통계 (CAR-247)** — `#/stats`의 «Детали» 탭: 표시 통화 셀렉터(USD→EUR/RUB/GBP/CNY 변환이 모든 수치와 차트 축에 반영됨), 기간 셀렉터(월/분기/연도/전체), 텍스트 검색 + AND 조합 가능한 패싯 칩(국가/상태/소스, 카운트 포함), 4개의 차트(국가별 급여 min–med–max, 상태 퍼널, 월별 동향, 상위 회사), 리포트로 정렬 가능한 드릴다운.
+- **리포트 깊이 복원 (CAR-245)** — ≤5문장 렌더 상한을 앵커된 하한으로 교체(블록당 실질 불릿 ≥3개, 1500–2500 단어); 서버가 저장된 모든 리포트에 `## Job Description (archived verbatim)` 섹션을 덧붙입니다(부모 계약); 2500자 미만에서 얇은 본문 경고가 발동합니다.
+- **cvstart.org 히어로 비디오** — 랜딩 히어로가 음소거된 루프 비디오 언더레이를 깔고 있습니다(aixle 스타일 스웜), 기존 팔레트로 어두운 오버레이 녹여내기(새 색조 없음), fade-in + scroll-reveal 애니메이션, 모바일/reduced-motion에서는 정적 포스터 폴백.
+- **Perf 프로브** — `scripts/remote-qa/perf-probe.mjs` (TTFB/total/bytes × 8개 핫 경로, 엔드포인트별 판정).
+
+### 수정
+
+- **프로드 페이지 지연 (CAR-236)** — 핫 읽기 경로에 mtime 키 캐시: map/jobs 인덱스가 더 이상 모든 JD 캡처를 통째로 읽지 않습니다(1.5 KB 헤드, 디렉터리 stat 메모), 트래커 파싱은 파일 버전별로 캐시됩니다(내비게이션당 2–4회 → 1회), 리포트 파일 해석은 메모이즈되고, `/api/dashboard`는 slim 리포트 형태를 읽습니다; `/api/reports?fields=slim` 사용 가능.
+- **check-dist 2×h1** — EN 마스터의 `# Changelog` H1이 README 스타일 리드 아래에 놓여 사이트 미러의 1페이지로 들어갔습니다(리드가 앞에 붙은 이후 자체 h1 옆의 두 번째 `<h1>`); 중복 제목 줄은 미러 조립 시점에 버려집니다.
+- **경쟁 상태 없는 리포트 생성 (CodeQL #752)** — auto-pipeline의 리포트 저장이 배타적 `wx` 플래그를 사용합니다: 동시 실행 pipeline이 더 이상 existsSync-then-write TOCTOU를 끼워 넣을 수 없습니다; EEXIST는 epoch 접미사 디업 경로로 떨어집니다.
+- **CodeQL 스윙 꼬리** — jds/와 리포트 쓰기를 부모의 REQUIRED 아카이빙 설계로 문서화했습니다(새니타이즈 + 크기 제한 콘텐츠, 결정론적 epoch 접미사 경로); 노트 수준의 미사용 변수를 정리했습니다.
+
+### 참고
+
+- 칸반 퍼널은 테이블 뷰를 기본 우선 대안으로 그대로 두고 출시됩니다 — 새 «Воронка | Таблица» 토글로 전환합니다(유지됨).
+- 상세 통계는 기존 엔드포인트 위에서 클라이언트 측으로 집계합니다(새 라우트 없음); 알 수 없는 표시 통화는 USD로 폴백합니다.
+- 마이그레이션 러너(v1.268.1)는 dry-run 기본을 유지합니다 — apply는 소유자의 행동으로 남습니다.
 
 ## [1.268.1] — 2026-11-06
 

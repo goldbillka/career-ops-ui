@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import {
   parseAvature, fetchAvature, assertAvatureUrl, meta,
 } from '../server/lib/sources/avature.mjs';
+import { countAvatureArticles } from '../server/lib/sources/avature.mjs';
 import { avatureAdapter } from '../server/lib/portals/adapters/avature.mjs';
 
 const ORIGIN = 'https://acme.avature.net';
@@ -224,4 +225,133 @@ test('parseAvature: an "article--jobs" card yields the h3 title (not "View more"
   assert.equal(jobs[0].id, 'avature-7739');
   assert.equal(jobs[0].title, 'Cloud Engineer');
   assert.equal(jobs[0].location, 'Argentina');
+});
+
+// ── parent #6477: query-style /JobDetail?jobId= links ───────────────────────
+// Some tenants (Macquarie) link postings as /JobDetail?jobId=<id> rather than
+// /JobDetail/<slug>/<id>. The title-link regex only accepted the path form, so
+// every article was dropped and the board read as live but empty.
+
+test('parseAvature: accepts query-style /JobDetail?jobId= links and takes the id from jobId', () => {
+  const html = pageHtml([
+    articleBlock({ href: '/JobDetail?jobId=777001', title: 'Platform Engineer' }),
+    articleBlock({ href: '/careers/JobDetail?jobId=777002', title: 'Analyst' }),
+  ]);
+  const jobs = parseAvature(html, { origin: ORIGIN, fallbackCompany: 'Acme' });
+  assert.equal(jobs.length, 2, 'query-style links were dropped as non-JobDetail');
+  assert.equal(jobs[0].id, 'avature-777001');
+  assert.equal(jobs[0].url, `${ORIGIN}/JobDetail?jobId=777001`);
+  assert.equal(jobs[1].id, 'avature-777002');
+});
+
+test('parseAvature: resolves relative JobDetail hrefs with new URL(), dropping unresolvable ones', () => {
+  const html = pageHtml([
+    // Protocol-relative: string concatenation produced origin + "//host/..." —
+    // a URL pointing nowhere. Same-origin host resolves and is kept.
+    articleBlock({ href: '//acme.avature.net/JobDetail/Rel-Proto/4001', title: 'Protocol Relative' }),
+    // Path-relative form (no leading slash, internal slash before JobDetail).
+    articleBlock({ href: 'careers/JobDetail/Path-Relative/4002', title: 'Path Relative' }),
+    // A protocol-relative href pointing OFF the tenant origin is dropped
+    // (anti-injection), not emitted as a broken same-origin path.
+    articleBlock({ href: '//evil.example/JobDetail/Steal/4003', title: 'Cross Host' }),
+  ]);
+  const jobs = parseAvature(html, { origin: ORIGIN, fallbackCompany: 'Acme' });
+  assert.deepEqual(jobs.map((j) => j.title), ['Protocol Relative', 'Path Relative']);
+  assert.equal(jobs[0].url, `${ORIGIN}/JobDetail/Rel-Proto/4001`);
+  assert.equal(jobs[0].id, 'avature-4001');
+  assert.equal(jobs[1].url, `${ORIGIN}/careers/JobDetail/Path-Relative/4002`,
+    'a path-relative href resolves against the origin, as a browser would');
+});
+
+// ── parent #6593: article--result cards without the leading article class ──
+// Deloitte USI renders `<article class="article--result ">`; the pattern
+// required `<article class="article article--…`, so the page held JobDetail
+// links but parsed to zero articles.
+
+test('parseAvature: parses a result card rendered without the leading article class', () => {
+  const block = `
+    <article class="article--result ">
+      <h3 class="article__header__text__title"><a href="/JobDetail/Usi-Analyst/9001">USI Analyst</a></h3>
+      <div class="subtitle">Posted 02-May-2026</div>
+    </article>`;
+  const jobs = parseAvature(pageHtml([block]), { origin: ORIGIN, fallbackCompany: 'Acme' });
+  assert.equal(jobs.length, 1, 'a leading-class-less card was invisible to the article pattern');
+  assert.equal(jobs[0].id, 'avature-9001');
+  assert.equal(jobs[0].title, 'USI Analyst');
+
+  // The raw count (pagination stops on it) sees the same card.
+  assert.equal(countAvatureArticles(pageHtml([block])), 1);
+});
+
+// ── parent #6971: non-http(s) scheme guard + page-stall rework ──────────────
+// A href carrying its own scheme (javascript:, data:, mailto:) is absolute —
+// new URL() resolves it as-is instead of against the origin — so only an
+// explicit /^https?:\/\//i test can drop it. And a page is stalled only when
+// it has no cards or repeats already-seen rows: zero fresh rows ALONE is not
+// a stall, because a page of cards whose links the parser dropped still
+// advanced the offset.
+
+test('parseAvature: drops javascript:/mailto: hrefs; a relative JobDetail link is still kept', () => {
+  const html = pageHtml([
+    // Scheme'd hrefs embed a JobDetail path, so the title-anchor regex
+    // matches them — only the http(s) test may drop them.
+    articleBlock({ href: "javascript:openJob('/JobDetail/Sneaky/9001')", title: 'Sneaky JS Link' }),
+    articleBlock({ href: 'mailto:jobs@example.com?subject=/JobDetail/9002', title: 'Sneaky Mailto' }),
+    // The good neighbours are kept: an absolute on-host href and a relative
+    // one that resolves against the origin.
+    articleBlock(),
+    articleBlock({ href: '/JobDetail/Relative-Keep/9003', title: 'Relative Keep' }),
+  ]);
+  const jobs = parseAvature(html, { origin: ORIGIN, fallbackCompany: 'Acme' });
+  assert.deepEqual(
+    jobs.map((j) => j.title),
+    ['Senior Go Engineer', 'Relative Keep'],
+    'a scheme-carrying href is absolute for new URL(); only http(s) is a job link',
+  );
+  assert.equal(jobs[1].url, `${ORIGIN}/JobDetail/Relative-Keep/9003`);
+});
+
+test('fetchAvature: a full page whose links were ALL dropped still advances the walk', async () => {
+  // Page 0: 6 raw cards, every link a javascript: scheme → zero parsed rows.
+  // Zero fresh + zero parsed is NOT a stall: the offset itself advanced, so
+  // the walk must go on (parent #6971). The old `rows.length === 0` break
+  // stopped the walk right after page 1 and silently hid the rest of the board.
+  const jsPage = pageHtml(
+    Array.from({ length: 6 }, (_, i) =>
+      articleBlock({ href: `javascript:openJob('/JobDetail/Js-${i}/${700 + i}')`, title: `Js ${i}` })),
+  );
+  const full = pageHtml(
+    Array.from({ length: 6 }, (_, i) => articleBlock({ href: `/careers/JobDetail/Role-${i}/${100 + i}`, title: `Role ${i}` })),
+  );
+  const last = pageHtml([articleBlock({ href: '/careers/JobDetail/Last-A/200', title: 'Last A' })]);
+  let calls = 0;
+  const fetchImpl = (url, opts) => { calls += 1; return htmlFetch({ 0: jsPage, 6: full, 12: last })(url, opts); };
+  const jobs = await fetchAvature(ENDPOINT, { fetchImpl, company: { name: 'Acme' } });
+  assert.equal(calls, 3, 'a dropped-link full page advances; the walk ends on the short page 3');
+  assert.equal(jobs.length, 7, 'the jobs behind the dropped-link page are still collected (6 + the short last page)');
+});
+
+test('fetchAvature: a truly empty page (no cards at all) still breaks', async () => {
+  const full = pageHtml(
+    Array.from({ length: 6 }, (_, i) => articleBlock({ href: `/careers/JobDetail/E-${i}/${800 + i}`, title: `E ${i}` })),
+  );
+  let calls = 0;
+  const fetchImpl = (url, opts) => { calls += 1; return htmlFetch({ 0: full })(url, opts); };
+  // offset 6 falls back to pageHtml([]) — zero cards → the walk must stop.
+  const jobs = await fetchAvature(ENDPOINT, { fetchImpl, company: { name: 'Acme' } });
+  assert.equal(calls, 2);
+  assert.equal(jobs.length, 6);
+});
+
+test('fetchAvature: a repeated page (rows parsed, all already seen) still breaks', async () => {
+  const sameFull = pageHtml(
+    Array.from({ length: 6 }, (_, i) => articleBlock({ href: `/careers/JobDetail/Dup-${i}/${900 + i}`, title: `Dup ${i}` })),
+  );
+  let calls = 0;
+  const fetchImpl = (url, opts) => { calls += 1; return htmlFetch({ 0: sameFull, 6: sameFull })(url, opts); };
+  // Page 1 repeats page 0 verbatim: raw cards full, rows parsed, but zero
+  // fresh ids → a stalled page (the offset looped) → break, no infinite walk.
+  const jobs = await fetchAvature(ENDPOINT, { fetchImpl, company: { name: 'Acme' } });
+  assert.equal(calls, 2);
+  assert.equal(jobs.length, 6);
 });

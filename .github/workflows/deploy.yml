@@ -37,7 +37,7 @@ on:
       mode:
         description: 'recon (read-only), deploy, or verify (read-only smoke of the live app)'
         type: choice
-        options: [recon, deploy, verify, hermes, provider, cleanup-plan, cleanup-apply]
+        options: [recon, deploy, verify, hermes, provider, cleanup-plan, cleanup-apply, browsers]
         default: recon
       app_dir:
         description: 'Parent career-ops checkout on the server (web-ui is its web-ui/ subdir)'
@@ -392,7 +392,26 @@ jobs:
           # trip safe.directory and leave root-owned files behind.
           as_owner() { local d=$1; shift; sudo -u "$(stat -c %U "$d")" -H -- "$@"; }
           g() { local d=$1; shift; as_owner "$d" git -C "$d" "$@"; }
-          lock_sum() { if [ -f "$1/package-lock.json" ]; then sha256sum "$1/package-lock.json" | cut -d' ' -f1; fi; }
+          # The package's OWN version fields (top-level "version" and packages[""].version)
+          # are not a dependency change: every release commit bumps them together with
+          # package.json, and the deploy reinstalled production deps on the server for
+          # that alone (the v1.271.18 deploy took 14 minutes, ~6 of them `npm ci`).
+          # Anything else in the lockfile — a dependency added, removed or re-pinned —
+          # still changes the sum. A lockfile that cannot be parsed falls back to the raw
+          # file sum: the old behaviour (reinstall), never a false "unchanged".
+          lock_sum() {
+            [ -f "$1/package-lock.json" ] || return 0
+            local norm
+            norm=$(node -e '
+              let lock;
+              try { lock = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); }
+              catch (err) { process.exit(1); }
+              delete lock.version;
+              if (lock.packages && lock.packages[""]) delete lock.packages[""].version;
+              process.stdout.write(JSON.stringify(lock));' "$1/package-lock.json") || norm=""
+            if [ -n "$norm" ]; then printf '%s' "$norm" | sha256sum | cut -d' ' -f1
+            else sha256sum "$1/package-lock.json" | cut -d' ' -f1; fi
+          }
           systemctl cat "$SERVICE" >/dev/null || { echo "::error::no systemd unit $SERVICE"; exit 1; }
 
           # The server has always been updated by copying a release over the
@@ -415,6 +434,22 @@ jobs:
           g "$APP_DIR" rev-parse --verify --quiet "$PARENT_REF^{commit}" >/dev/null || { echo "::error::unknown parent ref $PARENT_REF"; exit 1; }
           g "$UI_DIR" rev-parse --verify --quiet "$UI_REF^{commit}" >/dev/null || { echo "::error::unknown web-ui ref $UI_REF"; exit 1; }
           [ -z "$(g "$APP_DIR" ls-tree -r --name-only "$PARENT_REF" -- web-ui)" ] || { echo "::error::parent ref tracks web-ui/; overlay would clobber the viewer"; exit 1; }
+
+          # Backup hygiene: every attempt tars each file the overlay would
+          # touch — over a stale checkout that is the whole tree, and the
+          # 2026-11-12 "No space left on device" deploy outage came from
+          # exactly that pile (four same-day attempts over a v1.198.0-era
+          # checkout). Keep the newest three deploy backups plus anything
+          # younger than 7 days; prune the rest before this run writes its own.
+          backup_root="${BACKUP_ROOT:-/opt/career-ops/backups}"
+          if [ -d "$backup_root" ]; then
+            echo "disk before: $(df -h / | tail -1)"
+            ls -1t "$backup_root" 2>/dev/null | grep '^deploy-' | tail -n +4 | while IFS= read -r old; do
+              rm -rf -- "$backup_root/$old"
+            done
+            find "$backup_root" -maxdepth 1 -name 'deploy-*' -type d -mtime +7 -exec rm -rf -- {} +
+            echo "disk after prune: $(df -h / | tail -1)"
+          fi
 
           BK="${BACKUP_ROOT:-/opt/career-ops/backups}/deploy-$(date -u +%Y%m%dT%H%M%SZ)"
           install -d -m 700 "$BK"
@@ -566,6 +601,26 @@ jobs:
           echo "parent now $(g "$APP_DIR" log -1 --format='%h %s' "$PARENT_REF") VERSION=$want_parent"
           echo "web-ui now $UI_REF ($(node -p "require('$UI_DIR/package.json').version"))"
           install_deps
+          # Playwright browsers: `npm ci` never downloads browser binaries, and a
+          # package-lock bump moves the expected browser build number
+          # (chromium_headless_shell-N). A version-bump deploy therefore silently
+          # broke generate-pdf.mjs on prod until someone ran the install by hand
+          # (2026-11-12: "Executable doesn't exist at …/chromium_headless_shell-1234").
+          # Idempotent: builds already in the cache skip in seconds; a fresh build
+          # downloads once and fails the deploy loudly rather than shipping broken
+          # PDF generation. as_owner -H puts the cache where the service's HOME
+          # resolves it (/opt/career-ops/.cache/ms-playwright). generate-pdf.mjs
+          # runs from the PARENT checkout, so the parent's tree is the primary
+          # target; the web-ui tree is installed too when it carries playwright.
+          for d in "$APP_DIR" "$UI_DIR"; do
+            [ -d "$d/node_modules/playwright" ] || [ -d "$d/node_modules/playwright-core" ] || continue
+            # Same pinned cache as mode=browsers: the service reads
+            # $APP_DIR/../.cache/ms-playwright, never the session profile's path.
+            CACHE="$(dirname "$APP_DIR")/.cache/ms-playwright"
+            as_owner "$d" env "PLAYWRIGHT_BROWSERS_PATH=$CACHE" bash -c 'cd "$1" && npx playwright install chromium' _ "$d" \
+              || { echo "::error::playwright browser install failed for $d — PDF generation would be broken on prod"; exit 1; }
+          done
+          echo "playwright cache: $(find "$(dirname "$APP_DIR")/.cache/ms-playwright" -maxdepth 1 -name 'chromium*' 2>/dev/null | tr '\n' ' ')"
           # CAR-85 — release-time SPA bundle: concat every body <script src="/js/…">
           # from public/index.html into public/js/bundle.js (89 cold-load script
           # requests → 4: the two <head> scripts + vendored Leaflet stay individual
@@ -619,6 +674,78 @@ jobs:
             systemctl is-active --quiet "$u" || echo "::warning::$u is not active"
           done
           echo "deploy OK — rollback material kept in $BK"
+          REMOTE
+
+      - name: Playwright browsers (mode=browsers)
+        if: inputs.mode == 'browsers'
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+        run: |
+          # One-off fix for the 2026-11-12 PDF outage: a package-lock bump moved
+          # the expected chromium_headless_shell build and `npm ci` never
+          # downloads browsers. mode=deploy now installs them itself; this mode
+          # exists so the install can be run (and re-run) WITHOUT a full deploy.
+          # Read-only apart from the ms-playwright cache: nothing is restarted.
+          # generate-pdf.mjs runs from the PARENT checkout (its output/ dir is
+          # /opt/career-ops/src/output), so the parent's node_modules is the
+          # install target; the web-ui tree is checked too and installed when
+          # it carries its own playwright.
+          # shellcheck disable=SC2029  # the inputs are meant to expand locally
+          ssh prod "APP_DIR='$APP_DIR' bash -s" <<'REMOTE'
+          set -euo pipefail
+          UI_DIR="$APP_DIR/web-ui"
+          as_owner() { local d=$1; shift; sudo -u "$(stat -c %U "$d")" -H -- "$@"; }
+          installed_in() {
+            for d in "$@"; do
+              if { [ -d "$d/node_modules/playwright" ] || [ -d "$d/node_modules/playwright-core" ]; }; then echo "$d"; return 0; fi
+            done
+            return 1
+          }
+          TARGET=$(installed_in "$APP_DIR" "$UI_DIR") || { echo "::error::playwright not installed in $APP_DIR/node_modules nor $UI_DIR/node_modules — run a deploy first"; exit 1; }
+          echo "installing browsers for the playwright in: $TARGET"
+          version=$(node -p "require('$TARGET/node_modules/playwright-core/package.json').version" 2>/dev/null || echo unknown)
+          echo "playwright-core: $version"
+          # Pin the cache to where the SERVICE resolves it. The web-ui service's
+          # HOME is the parent checkout dir (/opt/career-ops), so playwright
+          # reads $APP_DIR/../.cache/ms-playwright — that is the exact path the
+          # 2026-11-12 failure named. An interactive ssh session may carry a
+          # profile-level PLAYWRIGHT_BROWSERS_PATH (/usr/local/share/ms-playwright
+          # broke the first attempt with EACCES), so the env var is FORCED for
+          # the install; a system-owned destination falls back to sudo and the
+          # result is chowned back to the service owner.
+          CACHE="$(dirname "$APP_DIR")/.cache/ms-playwright"
+          echo "target cache: $CACHE"
+          if as_owner "$TARGET" env "PLAYWRIGHT_BROWSERS_PATH=$CACHE" bash -c 'cd "$1" && npx playwright install chromium' _ "$TARGET"; then
+            echo "installed as the service owner"
+          else
+            echo "::warning::owner install failed — retrying with sudo"
+            sudo env "PLAYWRIGHT_BROWSERS_PATH=$CACHE" bash -c "cd '$TARGET' && npx playwright install chromium"
+            sudo chown -R "$(stat -c %U "$APP_DIR"):$(stat -c %G "$APP_DIR")" "$CACHE"
+          fi
+          # The parent checkout's runtime deps can drift from its lockfile between
+          # deploys (the deploy only reinstalls when the lockfile SUM changes, so
+          # a tree that lost a package silently fails `career-ops doctor`).
+          # npm ls exits nonzero on an invalid tree — reinstall only then.
+          if ! as_owner "$APP_DIR" bash -c 'cd "$1" && npm ls --omit=dev --depth=0 >/dev/null 2>&1' _ "$APP_DIR"; then
+            echo "parent node_modules invalid (doctor: Dependencies missing) — npm install"
+            # npm ci refuses a checkout whose package-lock is out of sync with
+            # package.json; this is a maintenance mode, so npm install (which
+            # reconciles the lock) is the right tool. --no-package-lock would
+            # leave the tree floating — keep the lock authoritative.
+            as_owner "$APP_DIR" bash -c 'cd "$1" && npm install --omit=dev --no-audit --no-fund' _ "$APP_DIR"
+            as_owner "$APP_DIR" bash -c 'cd "$1" && npm ls --omit=dev --depth=0 >/dev/null 2>&1' _ "$APP_DIR" || { echo "::error::parent npm install did not produce a valid tree"; exit 1; }
+            echo "parent tree valid ✓"
+          fi
+          echo "cache at $CACHE:"
+          ls -1 "$CACHE" 2>/dev/null || echo "::error::cache directory not found — the install did not land where the service resolves HOME"
+          # The exact executable the failure named must now exist (headless shell
+          # build directory for this playwright-core version).
+          if ls -d "$CACHE"/chromium*headless* >/dev/null 2>&1; then
+            echo "headless shell present ✓"
+          else
+            echo "::error::no chromium*headless* build in the cache — PDF generation stays broken"
+            exit 1
+          fi
           REMOTE
 
       - name: Cleanup plan (read-only dry run)

@@ -99,30 +99,32 @@ test('registry: Workday defaults site=External when careers_url omits site', () 
 
 test('registry: ALL_ADAPTERS has the expected entries', async () => {
   const { ALL_ADAPTERS } = await import('../server/lib/portals/registry.mjs');
-  assert.equal(ALL_ADAPTERS.length, 124);
+  assert.equal(ALL_ADAPTERS.length, 136);
   const ids = ALL_ADAPTERS.map((a) => a.id).sort();
   assert.deepEqual(ids, [
-    '4dayweek', 'a16z-speedrun-talent', 'adp-workforcenow', 'agenticjobs', 'alibaba', 'amazon',
-    'apple', 'applicantpro', 'applitrack', 'arbeitnow', 'arbeitsagentur', 'ashby',
-    'atlassian', 'avature', 'bamboohr', 'beesite', 'breezy', 'builtin',
-    'bulldogjob', 'bwi', 'careerviet', 'collage', 'comeet', 'computrabajo',
-    'consider', 'cryptocurrencyjobs', 'csod', 'darwinbox', 'dassault', 'deel',
-    'deutschebahn', 'dover', 'eightfold', 'eploy', 'feishu-jobs', 'flowxtra',
-    'garena', 'gem', 'generalist-world', 'germantechjobs', 'getonbrd', 'getro',
-    'glints', 'google', 'greenhouse', 'gupy', 'hackernews', 'hecklerkoch',
-    'higheredjobs', 'himalayas', 'hiringroom', 'ibm', 'icims', 'itviec',
-    'jazzhr', 'jibeapply', 'jobbankca', 'jobicy', 'jobspresso', 'jobstreet',
-    'jobvite', 'join', 'joinup', 'justjoin', 'kalibrr', 'keka',
-    'landingjobs', 'larajobs', 'lever', 'magneto', 'manfred', 'meituan',
-    'mokahr', 'mycareersfuture', 'neogov', 'nodesk', 'nofluffjobs', 'occ',
-    'oraclecloud', 'pageup', 'paylocity', 'peoplesoft', 'personio', 'phenom',
-    'pinpoint', 'platsbanken', 'prevueaps', 'pythonorg', 'radancy', 'recruitee',
-    'redrover', 'remoteok', 'remotive', 'remotli', 'rheinmetall', 'rippling',
-    'rss', 'schoolspring', 'senjob', 'smartrecruiters', 'softgarden', 'solidjobs',
-    'startup-jobs', 'successfactors', 'taleo', 'teamtailor', 'techinasia', 'telegram',
-    'telegram-channel', 'tencent', 'thehub', 'themuse', 'tkms', 'torre',
-    'trakstar', 'ultipro', 'vdab', 'weworkremotely', 'workable', 'workday',
-    'workingnomads', 'wttj', 'yourator', 'zoho-recruit'
+    '4dayweek', 'a16z-speedrun-talent', 'adp-myjobs', 'adp-workforcenow', 'agenticjobs', 'aldi-nord',
+    'alibaba', 'amazon', 'apple', 'applicantpro', 'applitrack', 'arbeitnow',
+    'arbeitsagentur', 'ashby', 'atlassian', 'avature', 'bamboohr', 'beesite',
+    'breezy', 'builtin', 'bulldogjob', 'bwi', 'careerviet', 'collage',
+    'comeet', 'computrabajo', 'consider', 'cryptocurrencyjobs', 'csod', 'darwinbox',
+    'dassault', 'deel', 'deutschebahn', 'dover', 'eightfold', 'eploy',
+    'factorial', 'feishu-jobs', 'flowxtra', 'garena', 'gem', 'generalist-world',
+    'germantechjobs', 'getonbrd', 'getro', 'glints', 'google', 'greenhouse',
+    'gupy', 'hackernews', 'hecklerkoch', 'hibob', 'higheredjobs', 'himalayas',
+    'hirehive', 'hiringroom', 'ibm', 'icims', 'itviec', 'jazzhr',
+    'jibeapply', 'jobbankca', 'jobicy', 'jobspresso', 'jobstreet', 'jobvite',
+    'join', 'joinup', 'justjoin', 'kalibrr', 'keka', 'landingjobs',
+    'larajobs', 'lever', 'magneto', 'manfred', 'meituan', 'mokahr',
+    'mycareersfuture', 'neogov', 'nodesk', 'nofluffjobs', 'occ', 'oraclecloud',
+    'pageup', 'paylocity', 'peoplesoft', 'personio', 'phenom', 'pinpoint',
+    'platsbanken', 'polymer', 'prevueaps', 'pythonorg', 'radancy', 'recruitee',
+    'redrover', 'remote-com', 'remoteok', 'remotive', 'remotli', 'rexx', 'rheinmetall',
+    'rippling', 'rss', 'schoolspring', 'senjob', 'sitemap', 'smartrecruiters',
+    'softgarden', 'solidjobs', 'startup-jobs', 'successfactors', 'talentlink', 'taleo', 'teamtailor',
+    'techinasia', 'telegram', 'telegram-channel', 'tencent', 'tes', 'thehub', 'themuse',
+    'tkms', 'torre', 'trakstar', 'turbohire', 'ultipro', 'vdab',
+    'weworkremotely', 'workable', 'workday', 'workingnomads', 'wttj', 'yourator',
+    'zoho-recruit'
   ]);
 });
 

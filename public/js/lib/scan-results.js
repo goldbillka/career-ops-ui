@@ -17,8 +17,10 @@ window.ScanResults = (function () {
   const FALLBACK_SOURCES = [
     { value: '4dayweek', label: '4 Day Week' },
     { value: 'a16z-speedrun-talent', label: 'a16z Speedrun' },
+    { value: 'adp-myjobs', label: 'ADP myjobs' },
     { value: 'adp-workforcenow', label: 'ADP Workforce Now' },
     { value: 'agenticjobs', label: 'Agentic Jobs' },
+    { value: 'aldi-nord', label: 'ALDI Nord' },
     { value: 'alibaba', label: 'Alibaba' },
     { value: 'amazon', label: 'Amazon' },
     { value: 'apple', label: 'Apple' },
@@ -42,13 +44,14 @@ window.ScanResults = (function () {
     { value: 'consider', label: 'Consider' },
     { value: 'csod', label: 'Cornerstone' },
     { value: 'cryptocurrencyjobs', label: 'Cryptocurrency Jobs' },
-    { value: 'dassault', label: 'Dassault Systèmes' },
     { value: 'darwinbox', label: 'Darwinbox' },
+    { value: 'dassault', label: 'Dassault Systèmes' },
     { value: 'deel', label: 'Deel' },
     { value: 'deutschebahn', label: 'Deutsche Bahn' },
     { value: 'dover', label: 'Dover' },
     { value: 'eightfold', label: 'Eightfold' },
     { value: 'eploy', label: 'Eploy' },
+    { value: 'factorial', label: 'Factorial' },
     { value: 'feishu-jobs', label: 'Feishu Jobs' },
     { value: 'flowxtra', label: 'Flowxtra' },
     { value: 'garena', label: 'Garena' },
@@ -64,8 +67,10 @@ window.ScanResults = (function () {
     { value: 'gupy', label: 'Gupy' },
     { value: 'hackernews', label: 'Hacker News (Who is hiring)' },
     { value: 'hecklerkoch', label: 'Heckler & Koch' },
+    { value: 'hibob', label: 'HiBob' },
     { value: 'higheredjobs', label: 'HigherEdJobs' },
     { value: 'himalayas', label: 'Himalayas' },
+    { value: 'hirehive', label: 'HireHive' },
     { value: 'hiringroom', label: 'HiringRoom' },
     { value: 'ibm', label: 'IBM' },
     { value: 'icims', label: 'iCIMS' },
@@ -101,11 +106,14 @@ window.ScanResults = (function () {
     { value: 'phenom', label: 'Phenom' },
     { value: 'pinpoint', label: 'Pinpoint' },
     { value: 'platsbanken', label: 'Platsbanken' },
+    { value: 'polymer', label: 'Polymer' },
     { value: 'prevueaps', label: 'PrevueAPS' },
     { value: 'pythonorg', label: 'Python.org Jobs' },
     { value: 'radancy', label: 'Radancy' },
     { value: 'recruitee', label: 'Recruitee' },
+    { value: 'rexx', label: 'Rexx Systems' },
     { value: 'redrover', label: 'Red Rover' },
+    { value: 'remote-com', label: 'Remote' },
     { value: 'remoteok', label: 'RemoteOK' },
     { value: 'remotive', label: 'Remotive' },
     { value: 'remotli', label: 'Remotli' },
@@ -115,12 +123,15 @@ window.ScanResults = (function () {
     { value: 'successfactors', label: 'SAP SuccessFactors' },
     { value: 'schoolspring', label: 'SchoolSpring' },
     { value: 'senjob', label: 'Senjob' },
+    { value: 'sitemap', label: 'Sitemap' },
     { value: 'smartrecruiters', label: 'SmartRecruiters' },
     { value: 'softgarden', label: 'softgarden' },
     { value: 'solidjobs', label: 'SolidJobs' },
     { value: 'startup-jobs', label: 'Startup Jobs' },
+    { value: 'talentlink', label: 'TalentLink' },
     { value: 'taleo', label: 'Taleo' },
     { value: 'teamtailor', label: 'Teamtailor' },
+    { value: 'tes', label: 'Tes' },
     { value: 'techinasia', label: 'Tech in Asia' },
     { value: 'telegram', label: 'Telegram' },
     { value: 'telegram-channel', label: 'Telegram (strict)' },
@@ -130,6 +141,7 @@ window.ScanResults = (function () {
     { value: 'tkms', label: 'TKMS' },
     { value: 'torre', label: 'Torre' },
     { value: 'trakstar', label: 'Trakstar Hire' },
+    { value: 'turbohire', label: 'TurboHire' },
     { value: 'ultipro', label: 'UKG Pro (UltiPro)' },
     { value: 'vdab', label: 'VDAB' },
     { value: 'weworkremotely', label: 'We Work Remotely' },
@@ -373,9 +385,7 @@ window.ScanResults = (function () {
     const facets = window.Skills.computeFacets(allRows);
     // Filter dynamic keywords by script — non-Russian UI shouldn't show
     // Cyrillic-only tokens like "разработчик" leaking from Habr data.
-    // v1.243.0 — 'uk' is a Cyrillic locale too; gating on lang === 'ru'
-    // alone hid the Cyrillic keyword chips from Ukrainian users.
-    const script = (lang === 'ru' || lang === 'uk') ? 'all' : 'latin';
+    const script = lang === 'ru' ? 'all' : 'latin';
     const dynKeywords = window.Skills.extractDynamicKeywords(allRows, { limit: 20, script });
     const dynCounts = Object.fromEntries(dynKeywords);
     const chipsBody = c('div', { className: 'v2-scan-facets' });

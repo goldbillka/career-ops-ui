@@ -93,7 +93,7 @@ her başvuruyu makinenizde yerel olarak takip eder.
 | **Archetype** | `config/profile.yml` içindeki bir hedef-rol profili. Rubrik, beceri eşleşmelerini aktif archetype'a göre ağırlıklandırır — **en önemli tek alan**. |
 | **Pipeline** | `data/pipeline.md` — değerlendirilmeyi bekleyen iş tanımı URL'lerinin gelen kutusu. |
 | **Tracker** | `data/applications.md` — her değerlendirmenin + başvuru durumunun geçmişini tutan GFM tablosu. |
-| **Report** | `reports/<NNN>-<company>-<DATE>.md` — her iş tanımı için tam A–F değerlendirmesi, başlıkta puan + meşruiyet ile birlikte. |
+| **Report** | `reports/<NNN>-<company>-<DATE>.md` — her iş tanımı için tam A–G değerlendirmesi, başlıkta puan + meşruiyet ile birlikte. |
 | **Scan history** | `data/scan-history.tsv` — yalnızca-ekleme günlüğü; taramalar arası çiftlenmeyi önler. |
 | **Proof points** | `cv.md`'den çıkarılan STAR+R kanıt blokları; değerlendirme, başvuru yanıtları ve mülakat hazırlığında yeniden kullanılır. |
 | **JD store** | `jds/jd-<date>-<ts>.txt` — denetim izi için değerlendirme sırasında kaydedilen birebir iş tanımları. |
@@ -1378,28 +1378,18 @@ için **💾 Save JD**'ye tıklayın (veya API çağrısında `save: true` geçi
    başka herhangi bir LLM'e yapıştırabileceğiniz tamamen biçimlendirilmiş
    bir prompt döndürür.
 
-### Çıktı bölümleri (kanonik career-ops.org A-F)
+### Çıktı bölümleri (A–G — `modes/oferta.md`)
 
-> **v1.15.0 yeniden hizalaması.** Blok harfleri artık
-> [kanonik career-ops.org şemasıyla](https://career-ops.org/docs)
-> eşleşir. v1.15 öncesi raporlar A–G kullanırdı (`C=Risks`, `F=Verdict`,
-> `G=Legitimacy` ile); bunları geriye dönük uyumluluk için hâlâ olduğu
-> gibi işleriz, ancak yeni raporlar aşağıdaki kanonik semantikle A–F
-> yayar. Puan ve Legitimacy artık rapor başlığında yaşar
-> (`score: 4.2/5`, `legitimacy: High|Medium|Low`).
+> Güncel `modes/oferta.md` şablonu yedi A–G bölümü üretir. 0–5 puan ve kısa ilan güvenilirliği durumu rapor başlığındadır; G ayrıntılı ilan incelemesini içerir. H yalnızca puan en az 4,5 ise başvuru formu yanıt taslaklarını içerir. Bölüm harfleri beş puanlama boyutu değildir. Eski raporlar değiştirilmeden gösterilir.
 
-A. **Role Summary** — 3 maddelik özet (riskler satır içi belirtilir).
-B. **CV Match** — vurulan ilk 3 beceri + eksik ilk 3.
-C. **Strategy** — öneri: şimdi başvur / önce contacto / önce deep /
-atla. v1.15 öncesi `Risks`'ti.
-D. **Compensation** — `target.comp_total_min_usd`'nize (eski) veya
-`compensation.target_range`'e (kanonik) göre.
-E. **Personalization** — öne çıkarılacak açı, archetype başına
-çerçeveleme, ön yazı / ulaşımda bahsedilecek kancalar. v1.15 öncesi
-`Application Strategy`'ydi.
-F. **STAR stories** — role uyarlanmış, yapıştırmaya hazır 1–3 S-T-A-R
-bloğu. v1.15 öncesi `Verdict`'ti (ham puan); puan artık `legitimacy` ile
-birlikte rapor başlığında görünür.
+A. **Role Summary**
+B. **Match with CV**
+C. **Level and Strategy**
+D. **Comp and Demand**
+E. **Customization Plan**
+F. **Interview Plan**
+G. **Posting Legitimacy**
+H. **Draft Application Answers**
 
 ### Raporu kaydetme
 
@@ -1495,22 +1485,7 @@ Her satırın durum rozeti aynı zamanda bir **seçici**dir — bir aşama seçi
 
 **Aşama-sekmesi panosu (v1.131.0).** Tablonun üstünde bir **aşama-sekmesi şeridi** huni boyunca gezinmenizi sağlar: bir **Tümü** sekmesi artı her kanonik durum için bir sekme, her biri canlı bir tüm-geçmiş sayısı gösterir — **sıfır sayılı aşamalar dahil**, böylece tüm hat her zaman tek bakışta görünür. Bir aşamaya tıklamak tabloyu ona filtreler; tekrar tıklamak **Tümü**'ne döner. Sekmeler (ve sayıların yerelleştirilmiş/eski durum takma adlarını katlaması) `GET /api/tracker/stages`'ten gelir, bu da sunucunun kullandığı aynı `templates/states.yml`'i okur — böylece sekme kümesi, sayfada sabit kodlanmış bir liste olmadan üst projenin durum sözlüğüyle otomatik olarak senkronize kalır. Search, puan filtresi, sıralanabilir sütunlar ve satır başına rapor/PDF/meşruiyet değişmeden kalır; logolar etkinleştirildiğinde her satırın şirketi bir marka işareti gösterir.
 
-**Kanban görünümü (v2).** Aynı pano, sürükle-bırak bir **kanban** olarak
-da okunur: kanonik durum başına bir sütun (pano başlığı *Duruma göre
-başvurular* olarak duyurulur, `track.kanbanBoardAria`), başvuru başına
-bir kart. Bir kartı başka bir sütuna sürükleyin — ya da odağa alıp
-**Taşı**'ya basın — ve değişiklik **hiçbir şey yazılmadan önce önizlenir**
-(`track.kanbanMoveHint`); onaylanan bir taşıma, sonuç günlüğüne bir kayıt
-ekler ve `data/applications.md` dosyasını yeniden yazar, kart bunu size
-söyler (`track.moveJournal`) — bir durumu geri çevirmek için satırdaki
-**Sonuç** düğmesini kullanın. Pipeline'ın kendisinin yönettiği sütunlar
-(ve semantiğini yalnızca sizin seçebildiğiniz `Discarded`) salt okunur
-işlenir (`track.kanbanReadOnly`) ve bırakmaları reddeder. Üst projenin
-sonuç kaydedicisi eksikse durum taşımaları dürüst bir notla devre dışı
-bırakılır (`track.kanbanMovesOff`). Pano yüklenirken uygulamanın geri
-kalanıyla aynı iskelet satırlarını gösterir ve boş bir pano **Başvuru yok** der
-(`track.kanbanEmpty`) ve pipeline'a işaret eder
-(`track.emptyBody`).
+**Kanban görünümü (v1.269.0'da yeniden yapıldı).** Sürükle-bırak panosu tek bir huni görünümüne dönüştü — aşağıdaki **Kanban huni panosu** bölümüne bakın. Önizlemeli eski kanban (pano *{{t:track.kanbanBoardAria}}* olarak duyurulurdu, taşımalar yazılmadan önce önizlenirdi, pipeline sütunları salt okunurdu) artık monte edilmiyor.
 
 Durum beyaz listesi sunucu tarafında zorlanır; bir `POST /api/tracker`'da
 başka herhangi bir şey göndermek `Evaluated`'a varsayılır. Kanonik
@@ -1530,6 +1505,18 @@ başka herhangi bir şey göndermek `Evaluated`'a varsayılır. Kanonik
 | `PDF` | Bu satır için `generate-pdf.mjs` başarılı olduğunda ✅. |
 | `Report` | Eşleşen `reports/*.md`'ye markdown bağlantısı. |
 | `Notes` | Serbest metin, 200 karakterle sınırlı. |
+
+### Kanban huni panosu (v1.269.0)
+
+Tracker'ın pano görünümü tek bir **kanban hunisi** olarak yeniden inşa edildi: tablonun üstündeki **{{t:track.viewTable}} | {{t:kanban.tab}}** düğmesiyle geçin — tablo varsayılan mod olarak kalır ve seçiminiz tarayıcı başına hatırlanır. Satırlar yerine her kanonik aşama için bir sütun alırsınız, **boş olanlar dâhil**, her birinde canlı bir sayacıyla; böylece bütün huni tek bakışta görünür.
+
+**Bir kartı taşımak.** Onu başka bir sütuna sürükleyin — taşıma, tracker'ın kanonik yazıcısıyla (`set-status.mjs`, applications kilidi altında) anında kaydedilir; kaydetme başarısız olursa kart dürüst bir bildirimle eski sütununa döner. Her kanonik sütun kart kabul eder, boş olan bile; kuyruktaki **{{t:track.kanbanOther}}** sütunundaki kartlar (kanonik sözlüğün tanımadığı bir durum) herhangi bir kanonik aşamaya sürüklenebilir ama o sütunun kendisi bırakma hedefi değildir.
+
+**Klavye ve ekran okuyucular.** Bir kart odaklanabilir: **←** / **→** onu önceki / sonraki aşamaya taşır, **Enter** menüsünü açar. Sütun sayaçları her değişimde duyurulur ve her kart sesli bir etiket taşır (`#{num} {company}, {role} — {stage}`).
+
+**Notlar ve mülakat saati.** **Enter** (veya ⋯ düğmesi) **{{t:kanban.modalTitle}}** penceresini açar: serbest metin **{{t:kanban.notes}}** ve bir **{{t:kanban.interviewAt}}** (tarih ve saat). Kaydetmek, onları kanonik not yazıcısıyla satırın Notes hücresine yazar — durumun kendisi değişmez — ve pencere her zaman kaydedilen son değerleri önceden doldurur, çünkü notlar yalnızca-eklemeli bir günlüktür.
+
+**Telefonda.** 900 px altında pano yatay kaydırma şeridine dönüşür. Sürükleme platformun desteklediği yerde çalışır ve hiçbir şey zorunlu değildir: kart menüsündeki **{{t:kanban.status}}** seçicisi herhangi bir kartı sürüklemesiz taşır.
 
 ### Filtreler
 
@@ -2011,7 +1998,7 @@ takipçisinde sorunu arayın.
 
 ## 17. Yeni bir iş-portalı kaynağı nasıl eklenir
 
-career-ops-ui, her iş kartını bir **adaptör** olarak ele alır — [`server/lib/sources/<slug>.mjs`](../../server/lib/sources/) altında, bir kartın sonuçlarını nasıl getirip normalleştireceğini bilen tek bir dosya. Şu anda `server/lib/sources/` kaydı **129** adaptör gönderir — **124 İngilizce + 5 Rusça** kart. İngilizce set, başlıca ATS'leri (Greenhouse / Ashby / Lever / Workable / SmartRecruiters / Workday), açık bir `provider:` ile seçilen kart-geneli toplayıcıları (RemoteOK, Remotive, We Work Remotely, NoDesk, Get on Board, Amazon, …) ve bir `careers_url` sunucusundan veya açık bir `api:` URL'sinden otomatik tespit edilen kiracı-başına ATS'leri (BambooHR, Personio, Recruitee, Teamtailor, Avature, SAP SuccessFactors, …) kapsar. **Deel** iş platformundaki panolar (`jobs.deel.com/<slug>` — Klarna ve diğerlerinin yayımladığı çok kiracılı pano) URL’den otomatik algılanır: bir pano eklemek portals.yml’de iki satırdır. **Tam listenin burada asla elle sayılması gerekmez — `server/lib/sources/`'tan otomatik keşfedilir ve `#/scan`'in Source açılır menüsünde canlı olarak gösterilir.** YAML için §5'e ve kopyala-yapıştır girdileri için `docs/portals-examples.md`'ye bakın.
+career-ops-ui, her iş kartını bir **adaptör** olarak ele alır — [`server/lib/sources/<slug>.mjs`](../../server/lib/sources/) altında, bir kartın sonuçlarını nasıl getirip normalleştireceğini bilen tek bir dosya. Şu anda `server/lib/sources/` kaydı **141** adaptör gönderir — **136 İngilizce + 5 Rusça** kart. İngilizce set, başlıca ATS'leri (Greenhouse / Ashby / Lever / Workable / SmartRecruiters / Workday), açık bir `provider:` ile seçilen kart-geneli toplayıcıları (RemoteOK, Remotive, We Work Remotely, NoDesk, Get on Board, Amazon, …) ve bir `careers_url` sunucusundan veya açık bir `api:` URL'sinden otomatik tespit edilen kiracı-başına ATS'leri (BambooHR, Personio, Recruitee, Teamtailor, Avature, SAP SuccessFactors, …) kapsar. **Deel** iş platformundaki panolar (`jobs.deel.com/<slug>` — Klarna ve diğerlerinin yayımladığı çok kiracılı pano) URL’den otomatik algılanır: bir pano eklemek portals.yml’de iki satırdır. **Tam listenin burada asla elle sayılması gerekmez — `server/lib/sources/`'tan otomatik keşfedilir ve `#/scan`'in Source açılır menüsünde canlı olarak gösterilir.** YAML için §5'e ve kopyala-yapıştır girdileri için `docs/portals-examples.md`'ye bakın.
 
 > **v1.69.0 (P-14) — sürükle-bırak otomatik keşif.** 12. bir kaynak
 > eklemek artık **saf bir dosya bırakma**. Kayıt
@@ -2294,11 +2281,11 @@ Her çekmece girdisi şunları gösterir:
 
 ## 19. Uygulamayı kendi dilinize yerelleştirme
 
-Arayüz 19 dilde gönderilir (English, Español, Français, Português, 한국어, 日本語, Русский, 简体中文, 繁體中文, Polski, Українська, Dansk, العربية, Deutsch, Italiano, Türkçe, हिन्दी, தமிழ், Tiếng Việt). Ekrandaki her etiket bir çeviri sözlüğünden gelir ve uygulama mantığına dokunmadan bir dili ekleyebilir veya düzeltebilirsiniz.
+Arayüz 18 dilde gönderilir (English, Español, Français, Português, 한국어, 日本語, Русский, 简体中文, 繁體中文, Polski, Dansk, العربية, Deutsch, Italiano, Türkçe, हिन्दी, தமிழ், Tiếng Việt). Ekrandaki her etiket bir çeviri sözlüğünden gelir ve uygulama mantığına dokunmadan bir dili ekleyebilir veya düzeltebilirsiniz.
 
 **Çevirilerin bulunduğu yer.** v1.60.0'dan beri her dil, `public/js/lib/locales/` altında kendi dosyasıdır — `i18n-dict.en.js`, `i18n-dict.es.js`, `i18n-dict.ru.js` ve benzeri — basit bir `'key': 'text'` çiftleri listesi. Paylaşılan bir `i18n-dict.aliases.js`, her zaman aynı okunması gereken anahtarların (bir kenar çubuğu etiketi ve onun sayfa başlığı) tek bir çeviriye işaret etmesini sağlar. `i18n-dict.js` bunların hepsini sayfa yüklemede birleştirir; onu asla düzenlemezsiniz.
 
-**Bir ifadeyi düzeltin veya ekleyin.** Diliniz için dosyayı açın, anahtarı bulun (ör. `'nav.scan'`) ve metni düzenleyin. Yepyeni bir etiket eklemek için, aynı anahtarı çevrilmiş değerle **19 dil dosyasının tümüne** ekleyin, ardından sayfada `t('your.key')` aracılığıyla ona başvurun. `npm test` çalıştırın — herhangi bir dil anahtardan yoksunsa başarısız olur, böylece hiçbir şey yarı-çevrilmiş gönderilmez.
+**Bir ifadeyi düzeltin veya ekleyin.** Diliniz için dosyayı açın, anahtarı bulun (ör. `'nav.scan'`) ve metni düzenleyin. Yepyeni bir etiket eklemek için, aynı anahtarı çevrilmiş değerle **18 dil dosyasının tümüne** ekleyin, ardından sayfada `t('your.key')` aracılığıyla ona başvurun. `npm test` çalıştırın — herhangi bir dil anahtardan yoksunsa başarısız olur, böylece hiçbir şey yarı-çevrilmiş gönderilmez.
 
 **Yepyeni bir dilin tamamını ekleyin.** `i18n-dict.en.js`'yi `i18n-dict.<code>.js`'ye kopyalayın, her değeri çevirin, ardından kodu `i18n.js`'de (dil listesi + tarayıcı otomatik-tespit), `i18n-dict.js` birleştiricisinde kaydedin ve `index.html`'de bir `<script>` satırı ekleyin. Tam kontrol listesi — test anlık görüntüsü ve yardım / README eşlik dosyaları dahil — `docs/LOCALIZATION.md`'dedir.
 
@@ -2490,6 +2477,22 @@ Ne yazacağınızdan emin değil misiniz? **✨ Verilerimden öner**, başvuru i
 
 **Hedef rol eğilimi** sekmesi özgün görünümdür: hedef rolleriniz için ülkeye göre ilan sayıları ve medyan maaş, en son taramanızdan toplanır; bir para birimi seçici ve bir **Hedef role göre ilanlar** genel görünümü ile birlikte. **Anlık görüntüyü kaydet**, mevcut toplamı kaydeder; böylece ilan sayılarının zaman içinde nasıl değiştiğini izleyebilirsiniz ve eğilim çizgisi bu anlık görüntüleri geri okur. Seyrek veri beklenir ve gösterge niteliğinde olarak etiketlenir — asla uydurma sayılarla doldurulmaz.
 
+### Ayrıntılı istatistikler (v1.269.0)
+
+**{{t:statsd.tab}}** sekmesi her başvuruyu ve taranan her ilanı tek bir filtrelenebilir veri kümesine çevirir — seçtiğiniz para biriminde maaşlar, dört grafik ve `#/reports` bağlantılarına inen sıralanabilir bir tablo.
+
+- **{{t:statsd.currency}}** — belgelenmiş yaklaşık kurlarla USD→EUR/RUB/GBP/CNY dönüşümü; tüm sayılar, grafik eksenleri ve tablo sütunları ona uyar (bilinmeyen bir para birimi tahmin yürütmek yerine USD'ye döner).
+
+- **{{t:statsd.period}}** — son ay / son çeyrek / son yıl / tüm zamanlar. Kullanılabilir tarihi olmayan kayıtlar sınırlı dönemlerin dışında tutulur (dürüstçe, tahmin edilmeden) ve yalnızca “tüm zamanlar”da sayılır.
+
+- **{{t:statsd.search}}** ve facet çipleri — şirket ve rol üzerinde alt dize araması artı canlı sayaçlarla **{{t:statsd.facet.country}}** / **{{t:statsd.facet.status}}** / **{{t:statsd.facet.source}}** çipleri. Çipler birleşir: bir grubun içinde tek biri yeter, gruplar arasında tümü eşleşmeli; **{{t:statsd.reset}}** her şeyi temizler.
+
+- **Dört grafik** — {{t:statsd.chart.salary}} (ülkeye göre en az / medyan / en çok), {{t:statsd.chart.funnel}}, {{t:statsd.chart.monthly}} ve {{t:statsd.chart.companies}}.
+
+- **Derine inme** — KPI kartlarının altında ilan başına sıralanabilir tablo (kayıtlar, maaşı çözümlenmiş kayıtlar, ülkeler, şirketler); şirket hücresi, satırın raporu varken `#/reports/{slug}` bağlantısına giden gerçek bir bağlantıdır.
+
+Görüntüleme para birimi ve dönem yenilemeler arasında kalıcıdır (`career-ops-ui:statsCurrency` / `career-ops-ui:statsPeriod`, localStorage'da).
+
 ### Toplam ve ücret
 
 **Toplam** sekmesi (v1.118.0) üst projenin sıfır token maliyetli iki betiğini salt okunur aktarır: `stats.mjs` — toplam takipçi özetiniz, kümülatif huni oranları (yanıt / mülakat / teklif), tarayıcı toplamları ve portal kapsamı — ve `salary-gap.mjs` — başvuru başına istenen vs ilan edilen vs gerçek ücret, raporların Machine Summary bölümlerinden ve `data/salary-observations.tsv` dosyasından birleştirilir. Küçük örneklemler yol gösterici olarak işaretlenir; üst proje yoksa sekme dürüst bir not gösterir.
@@ -2513,6 +2516,17 @@ Plan, düzenlenebilir bir metin alanında belirir — istediğin her şeyi deği
 ### Dışa aktarma
 
 Planı uygulamanın dışına almak için **.md indir**, **PDF olarak kaydet** veya **Kopyala**yı kullan — uygulamanın yapay zeka raporlarının genelinde kullanılan aynı dışa aktarma denetimleridir. PDF, mevcut satır içi PDF oluşturucudan geçer; Markdown ise doğrudan bir indirmedir.
+
+### Kariyer görevleri panosu
+
+**{{t:nav.tasks}}** (`#/tasks`, **Büyüme** gezinme grubunda) kendi kariyer işleriniz için kişisel bir kanbandır — mülakat hazırlığı, öğrenme planları, networking takipleri — iş başvurularını izlemeye devam eden başvuru takipçisinden ayrıdır. Panonun üç sütunu vardır — **{{t:tasks.col.backlog}}**, **{{t:tasks.col.inProgress}}** ve **{{t:tasks.col.done}}**, her biri canlı bir sayacıyla — ve bir kartı aralarında sürüklemek durum değişikliğinin ta kendisidir: hamle tek bir kanonik API çağrısıyla anında kaydedilir, kayıt başarısız olursa kart dürüst bir bildirimle kendi sütununa döner. Klavye yolu aynısını yapar — **←** / **→** odaklı kartı taşır, **Enter** ayrıntılar penceresini açar — ve 900 px altında kart başına durum seçici sürüklemesiz aynı işi yapar.
+
+Bir görevi, ait olduğu sütundaki **{{t:tasks.add}}** düğmesiyle oluşturun. Ayrıntılar penceresi **{{t:tasks.field.title}}**, serbest metin **{{t:tasks.field.notes}}**, üç kademeli **{{t:tasks.field.priority}}** (yüksek / normal / düşük) ve virgülle ayrılmış sekize kadar **{{t:tasks.field.tags}}** içerir; **{{t:tasks.save}}** ile kaydedin ya da **{{t:tasks.delete}}** ile bir onayın ardında silin. Her şey üst projenizin veri klasöründeki `data/career-tasks.json` içinde kalır — önce yerel, bulut yok.
+
+- **Nerede** — `#/tasks`, Büyüme altındaki **{{t:nav.tasks}}** öğesi.
+- **Taşıma** — üç sütun arasında sürüklemek (veya odaklı kartta **←** / **→**) = tek kanonik durum hamlesi, geri alınabilir iyimser kayıt.
+- **Oluşturma / düzenleme** — sütun başına **{{t:tasks.add}}**; ayrıntılar: başlık, notlar, öncelik, etiketler (≤ 8, virgülle); **{{t:tasks.delete}}** önce sorar.
+- **Depolama** — `data/career-tasks.json` (kullanıcı katmanı, güncellemeleri aşar).
 
 ## 28. Kariyer yönelimi (`#/orientation`)
 

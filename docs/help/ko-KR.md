@@ -92,7 +92,7 @@
 | **Archetype** | `config/profile.yml`에 있는 타깃 롤 프로필. 루브릭은 활성 archetype에 대한 스킬 매칭에 가중치를 부여 — **가장 중요한 단일 필드**. |
 | **Pipeline** | `data/pipeline.md` — 평가 대기 중인 JD URL의 inbox. |
 | **Tracker** | `data/applications.md` — 모든 평가와 지원 상태의 이력 GFM 테이블. |
-| **Report** | `reports/<NNN>-<company>-<DATE>.md` — JD별 전체 A–F 평가, 헤더에 score와 legitimacy 포함. |
+| **Report** | `reports/<NNN>-<company>-<DATE>.md` — JD별 전체 A–G 평가, 헤더에 score와 legitimacy 포함. |
 | **Scan history** | `data/scan-history.tsv` — append-only 로그. 스캔 간 중복 방지. |
 | **Proof points** | `cv.md`에서 추출한 STAR+R 증거 블록. 평가·apply 답변·인터뷰 준비에 재사용. |
 | **JD store** | `jds/jd-<date>-<ts>.txt` — 평가 시 그대로 저장된 채용 공고 원문. 감사 추적용. |
@@ -1179,28 +1179,18 @@ true`도 동일 효과).
 3. **수동** — 키가 없을 때. 페이지가 Claude Code, ChatGPT 또는
    다른 LLM에 붙여넣을 수 있는 완성된 프롬프트를 반환합니다.
 
-### 출력 섹션 (정식 career-ops.org A–F)
+### 출력 섹션 (A–G — `modes/oferta.md`)
 
-> **v1.15.0 정렬.** 블록 글자가 이제
-> [정식 career-ops.org 스키마](https://career-ops.org/docs)와
-> 일치합니다. v1.15 이전 보고서는 A–G(`C=Risks`, `F=Verdict`,
-> `G=Legitimacy`)를 사용했으며 호환성을 위해 그대로 렌더링되지만,
-> 새 보고서는 아래 정식 의미의 A–F를 발행합니다. Score와
-> Legitimacy는 이제 보고서 헤더에 있습니다 (`score: 4.2/5`,
-> `legitimacy: High|Medium|Low`).
+> 현재 `modes/oferta.md` 템플릿은 A–G 일곱 섹션을 생성합니다. 0–5점과 간단한 공고 신뢰도는 헤더에, 자세한 공고 검증은 G에 있습니다. H에는 점수가 4.5 이상일 때만 지원서 답변 초안이 들어갑니다. 섹션 문자는 다섯 가지 점수 차원이 아닙니다. 이전 보고서는 원본 그대로 표시합니다.
 
-A. **Role Summary** — 3불릿 요약 (리스크는 인라인으로 명시).
-B. **CV Match** — 매칭된 상위 3개 스킬 + 누락된 상위 3개.
-C. **Strategy** — 권장사항: 즉시 지원 / contacto 먼저 / deep
-먼저 / skip. v1.15 이전엔 `Risks`였음.
-D. **Compensation** — `target.comp_total_min_usd` (레거시) 또는
-`compensation.target_range` (정식) 대비.
-E. **Personalization** — 강조할 어프로치, archetype별 프레이밍,
-커버 레터 / outreach에서 언급할 후크. v1.15 이전엔 `Application
-Strategy`였음.
-F. **STAR stories** — 롤에 맞춘 즉시 붙여넣기 가능한 1–3개의
-S-T-A-R 블록. v1.15 이전엔 `Verdict` (원점수)였으며, score는 이제
-`legitimacy`와 함께 보고서 헤더에 표시됩니다.
+A. **Role Summary**
+B. **Match with CV**
+C. **Level and Strategy**
+D. **Comp and Demand**
+E. **Customization Plan**
+F. **Interview Plan**
+G. **Posting Legitimacy**
+H. **Draft Application Answers**
 
 ### 보고서 저장
 
@@ -1287,21 +1277,7 @@ Markdown 테이블로 존재합니다.
 
 **스테이지 탭 보드(v1.131.0).** 테이블 위에 **스테이지 탭 스트립**이 있어 퍼널을 따라 이동할 수 있습니다: **All** 탭과 정규 상태별 탭 하나씩, 각각 실시간 전체 이력 카운트를 표시합니다 — **카운트 0인 스테이지도 포함**되어 전체 파이프라인이 한눈에 항상 보입니다. 스테이지를 클릭하면 테이블이 그 스테이지로 필터링되고, 다시 클릭하면 **All**로 돌아갑니다. 탭(그리고 카운트의 지역화된/레거시 상태 별칭 폴딩)은 `GET /api/tracker/stages`에서 오며, 이는 서버가 사용하는 것과 동일한 `templates/states.yml`을 읽습니다 — 따라서 탭 구성은 페이지에 하드코딩된 목록 없이 상위의 상태 어휘와 자동으로 동기화된 상태를 유지합니다. 검색, 점수 필터, 정렬 가능한 컬럼, 행별 리포트/PDF/적법성은 변경되지 않으며, 로고가 활성화된 경우 각 행의 회사에 브랜드 마크가 표시됩니다.
 
-**칸반 뷰 (v2).** 같은 보드는 드래그 앤 드롭 **칸반**으로도 읽힙니다: 정규 상태당 한 열 (보드 제목은 *상태별 지원 현황*으로
-읽어 줍니다, `track.kanbanBoardAria`), 지원당 카드 한 장. 카드를
-다른 열로 끌거나 — 또는 포커스를 두고 **이동**을 누르거나 — 하면
-변경 사항은 **아무것도 기록되기 전에 미리 표시됩니다**
-(`track.kanbanMoveHint`); 확정된 이동은 결과 저널에 항목을 기록하고
-`data/applications.md`를 다시 쓰며, 카드가 그 사실을 알려줍니다
-(`track.moveJournal`) — 상태를 되돌리려면 해당 행의 **결과**
-버튼을 사용하세요. 파이프라인이 스스로 관리하는 열들 (그리고
-의미를 오직 여러분만 고를 수 있는 `Discarded`)은 읽기 전용으로
-렌더링되고 (`track.kanbanReadOnly`) 드롭을 거부합니다. 상위의 결과
-기록기가 없으면 상태 이동은 정직한 노트와 함께 비활성화됩니다
-(`track.kanbanMovesOff`). 보드가 로드되는 동안 앱의 다른 부분과
-같은 shimmer 행을 보여주고, 빈 보드는 파이프라인을 가리키는
-안내와 함께 **지원 없음**(`track.kanbanEmpty`)이라고 말합니다
-(`track.emptyBody`).
+**칸반 보기(v1.269.0에서 재구축).** 드래그 앤 드롭 보드는 하나의 퍼널 보기가 되었습니다 — 아래의 **칸반 퍼널 보드**를 참고하세요. 이전의 미리보기식 칸반(보드는 *{{t:track.kanbanBoardAria}}*로 읽혔고, 이동은 기록 전에 미리보기되었으며, 파이프라인 열은 읽기 전용이었습니다)은 더 이상 마운트되지 않습니다.
 
 상태 허용 목록은 서버 측에서 강제됩니다. `POST /api/tracker`에서
 다른 값을 보내면 `Evaluated`로 기본 설정됩니다. 정식
@@ -1321,6 +1297,18 @@ Markdown 테이블로 존재합니다.
 | `PDF` | `generate-pdf.mjs`가 이 행에 대해 성공하면 ✅. |
 | `Report` | 대응하는 `reports/*.md`로의 마크다운 링크. |
 | `Notes` | 자유 텍스트, 200자 캡. |
+
+### 칸반 퍼널 보드 (v1.269.0)
+
+트래커의 보드 보기는 하나의 **칸반 퍼널**로 다시 만들어졌습니다. 표 위의 **{{t:track.viewTable}} | {{t:kanban.tab}}** 전환 버튼으로 바꿀 수 있고, 표가 기본 모드로 남으며 선택은 브라우저별로 기억됩니다. 행 대신 정식 단계마다 한 열씩, **빈 열까지도**, 열마다 실시간 개수 배지가 붙어 퍼널 전체가 한눈에 보입니다.
+
+**카드 옮기기.** 다른 열로 드래그하면 이동이 트래커의 정식 라이터(applications 잠금 아래의 `set-status.mjs`)로 즉시 저장됩니다. 저장에 실패하면 정직한 토스트와 함께 카드가 원래 열로 돌아옵니다. 정식 열은 모두(빈 열 포함) 드롭을 받습니다. 마지막 **{{t:track.kanbanOther}}** 열(정식 어휘에 없는 상태)의 카드는 어떤 정식 단계로도 드래그할 수 있지만 그 열 자체는 드롭 대상이 아닙니다.
+
+**키보드와 스크린 리더.** 카드는 포커스 가능합니다. **←** / **→**로 이전 / 다음 단계로 옮기고 **Enter**로 메뉴를 엽니다. 열 개수는 변할 때마다 읽어 주고, 각 카드에는 읽어 주는 라벨(`#{num} {company}, {role} — {stage}`)이 붙습니다.
+
+**메모와 면접 시간.** **Enter**(또는 ⋯ 버튼)로 **{{t:kanban.modalTitle}}** 대화상자를 엽니다. 자유 텍스트 **{{t:kanban.notes}}**와 **{{t:kanban.interviewAt}}**(날짜와 시간)입니다. 저장은 정식 메모 라이터를 통해 행의 Notes 셀에 기록되며 상태 자체는 바뀌지 않습니다. 메모는 추가 전용 저널이므로 대화상자에는 항상 마지막으로 기록된 값이 미리 채워집니다.
+
+**휴대폰에서.** 900 px 미만에서는 보드가 가로 스크롤 띠가 됩니다. 드래그는 플랫폼이 지원하면 동작하지만 필수는 아닙니다. 카드 메뉴 안의 **{{t:kanban.status}}** 선택기로 드래그 없이 어떤 카드든 옮길 수 있습니다.
 
 ### 필터
 
@@ -1793,7 +1781,7 @@ deep research 실행, scan 실행, 설정 변경, 모드 실행.
 
 ## 17. 새 채용 포털 소스를 추가하는 방법
 
-career-ops-ui는 각 채용 사이트를 **어댑터**로 취급합니다 — [`server/lib/sources/<slug>.mjs`](../../server/lib/sources/) 아래의 단일 파일이 한 사이트의 결과를 가져오고 정규화하는 방법을 알고 있습니다. 현재 `server/lib/sources/` 레지스트리는 **129**개의 소스를 포함합니다 — **영문 124개 + 러시아어 5개** 보드. 영문 세트는 주요 ATS(Greenhouse / Ashby / Lever / Workable / SmartRecruiters / Workday), 명시적 `provider:`로 선택되는 보드 전체 애그리게이터(RemoteOK, Remotive, We Work Remotely, NoDesk, Get on Board, Amazon, …), 그리고 `careers_url` 호스트 또는 명시적 `api:` URL에서 자동 감지되는 테넌트별 ATS(BambooHR, Personio, Recruitee, Teamtailor, Avature, SAP SuccessFactors, …)를 아우릅니다. **Deel** 잡 플랫폼의 보드(`jobs.deel.com/<slug>` — Klarna 등이 게시하는 멀티테넌트 보드)는 URL에서 자동 감지되며, 추가는 portals.yml의 두 줄이면 됩니다. **전체 목록은 여기서 손으로 셀 필요가 전혀 없습니다 — `server/lib/sources/`에서 자동으로 검색되어 `#/scan`의 Source 드롭다운에 실시간으로 표시됩니다.** YAML은 §5, 복사·붙여넣기 항목은 `docs/portals-examples.md`를 참조하세요.
+career-ops-ui는 각 채용 사이트를 **어댑터**로 취급합니다 — [`server/lib/sources/<slug>.mjs`](../../server/lib/sources/) 아래의 단일 파일이 한 사이트의 결과를 가져오고 정규화하는 방법을 알고 있습니다. 현재 `server/lib/sources/` 레지스트리는 **141**개의 소스를 포함합니다 — **영문 136개 + 러시아어 5개** 보드. 영문 세트는 주요 ATS(Greenhouse / Ashby / Lever / Workable / SmartRecruiters / Workday), 명시적 `provider:`로 선택되는 보드 전체 애그리게이터(RemoteOK, Remotive, We Work Remotely, NoDesk, Get on Board, Amazon, …), 그리고 `careers_url` 호스트 또는 명시적 `api:` URL에서 자동 감지되는 테넌트별 ATS(BambooHR, Personio, Recruitee, Teamtailor, Avature, SAP SuccessFactors, …)를 아우릅니다. **Deel** 잡 플랫폼의 보드(`jobs.deel.com/<slug>` — Klarna 등이 게시하는 멀티테넌트 보드)는 URL에서 자동 감지되며, 추가는 portals.yml의 두 줄이면 됩니다. **전체 목록은 여기서 손으로 셀 필요가 전혀 없습니다 — `server/lib/sources/`에서 자동으로 검색되어 `#/scan`의 Source 드롭다운에 실시간으로 표시됩니다.** YAML은 §5, 복사·붙여넣기 항목은 `docs/portals-examples.md`를 참조하세요.
 
 > **v1.69.0 (P-14) — 드롭인 자동 검색.** 12번째 소스 추가는 이제
 > **순수 파일 드롭**입니다. 레지스트리
@@ -2057,11 +2045,11 @@ russian_portals:
 
 ## 19. 앱을 내 언어로 현지화하기
 
-인터페이스는 19개 언어로 제공됩니다(English, Español, Français, Português, 한국어, 日本語, Русский, 简体中文, 繁體中文, Polski, Українська, Dansk, العربية, Deutsch, Italiano, Türkçe, हिन्दी, தமிழ், Tiếng Việt). 화면의 모든 라벨은 번역 사전에서 오며, 앱 로직을 건드리지 않고도 언어를 추가하거나 수정할 수 있습니다.
+인터페이스는 18개 언어로 제공됩니다(English, Español, Français, Português, 한국어, 日本語, Русский, 简体中文, 繁體中文, Polski, Dansk, العربية, Deutsch, Italiano, Türkçe, हिन्दी, தமிழ், Tiếng Việt). 화면의 모든 라벨은 번역 사전에서 오며, 앱 로직을 건드리지 않고도 언어를 추가하거나 수정할 수 있습니다.
 
 **번역이 있는 곳.** v1.60.0부터 각 언어는 `public/js/lib/locales/` 아래 자체 파일입니다 — `i18n-dict.en.js`, `i18n-dict.es.js`, `i18n-dict.ru.js` 등 — `'키': '텍스트'` 쌍의 단순한 목록입니다. 공용 `i18n-dict.aliases.js`는 항상 동일하게 표시되어야 하는 키(사이드바 라벨과 그 페이지 제목)가 하나의 번역을 가리키게 합니다. `i18n-dict.js`가 로드 시 이를 조립하며, 직접 편집하지 않습니다.
 
-**문구 수정/추가.** 해당 언어 파일을 열고 키(예: `'nav.scan'`)를 찾아 텍스트를 수정합니다. 새 라벨을 추가하려면 **19개** 언어 파일 모두에 같은 키와 번역값을 추가한 뒤 페이지에서 `t('your.key')`로 사용합니다. `npm test`를 실행하세요 — 어느 언어든 키가 빠지면 실패하므로 절반만 번역된 채 배포되지 않습니다.
+**문구 수정/추가.** 해당 언어 파일을 열고 키(예: `'nav.scan'`)를 찾아 텍스트를 수정합니다. 새 라벨을 추가하려면 **18개** 언어 파일 모두에 같은 키와 번역값을 추가한 뒤 페이지에서 `t('your.key')`로 사용합니다. `npm test`를 실행하세요 — 어느 언어든 키가 빠지면 실패하므로 절반만 번역된 채 배포되지 않습니다.
 
 **새 언어 추가.** `i18n-dict.en.js`를 `i18n-dict.<code>.js`로 복사해 모든 값을 번역한 뒤, 코드를 `i18n.js`(언어 목록 + 브라우저 자동 감지)와 `i18n-dict.js` 조립기에 등록하고 `index.html`에 `<script>` 한 줄을 추가합니다. 테스트 스냅샷과 도움말 / README 동반 파일을 포함한 전체 체크리스트는 `docs/LOCALIZATION.md`에 있습니다.
 
@@ -2248,6 +2236,22 @@ CV Studio에서 저장된 채용 공고를 고르면, 흐릿한 한 줄 힌트�
 
 **목표 역할 추세** 탭은 원래의 뷰입니다: 최신 스캔에서 집계된, 목표 역할에 대한 국가별 채용 공고 수와 중앙값 급여이며, 통화 선택기와 **목표 역할별 공고** 개요가 함께 제공됩니다. **스냅샷 저장**은 현재 집계를 기록해 시간에 따라 공고 수가 어떻게 변하는지 지켜볼 수 있게 하며, 추세선은 그 스냅샷들을 다시 읽어옵니다. 데이터가 희소한 것은 예상된 일이며 참고용으로 표시됩니다 — 지어낸 숫자로 채워지는 일은 결코 없습니다.
 
+### 상세 통계 (v1.269.0)
+
+**{{t:statsd.tab}}** 탭은 모든 지원과 스캔된 공고를 하나의 필터 가능한 데이터셋으로 만듭니다 — 고른 통화의 연봉, 네 개의 차트, `#/reports`로 깊이 연결되는 정렬 가능한 표.
+
+- **{{t:statsd.currency}}** — 문서화된 근사 환율의 USD→EUR/RUB/GBP/CNY 환산. 모든 숫자·차트 축·표 열이 이를 따릅니다(모르는 통화는 추측 대신 USD로 되돌아갑니다).
+
+- **{{t:statsd.period}}** — 지난 달 / 지난 분기 / 지난 해 / 전체 기간. 쓸 수 있는 날짜가 없는 항목은 기한이 있는 기간에서는 제외되고(정직하게, 추측 없이) “전체 기간”에서만 셉니다.
+
+- **{{t:statsd.search}}**와 패싯 칩 — 회사와 직무에 대한 부분 문자열 검색에 더해 실시간 개수가 붙은 **{{t:statsd.facet.country}}** / **{{t:statsd.facet.status}}** / **{{t:statsd.facet.source}}** 칩. 칩은 조합됩니다. 같은 그룹 안에서는 하나면 충분하고 그룹 사이에서는 모두 일치해야 합니다. **{{t:statsd.reset}}**으로 모두 지웁니다.
+
+- **네 개의 차트** — {{t:statsd.chart.salary}}(국가별 최소 / 중앙값 / 최대), {{t:statsd.chart.funnel}}, {{t:statsd.chart.monthly}}, {{t:statsd.chart.companies}}.
+
+- **드릴다운** — KPI 카드 아래의 공고별 정렬 가능한 표(항목, 연봉을 해석한 항목, 국가, 회사). 행에 보고서가 있으면 회사 셀은 `#/reports/{slug}`로 가는 실제 링크입니다.
+
+표시 통화와 기간은 새로 고침을 넘어 유지됩니다(localStorage의 `career-ops-ui:statsCurrency` / `career-ops-ui:statsPeriod`).
+
 ### 누적 통계와 보상
 
 **누적 통계** 탭(v1.118.0)은 제로 토큰 부모 스크립트 두 개를 읽기 전용으로 중계합니다: `stats.mjs` — 누적 트래커 집계, 누적 퍼널 비율(응답 / 면접 / 오퍼), 스캐너 합계, 포털 커버리지 — 그리고 `salary-gap.mjs` — 지원 건별 희망 vs 공고 제시 vs 실제 보상(리포트의 Machine Summary와 `data/salary-observations.tsv`에서 통합). 표본이 작으면 참고용으로 표시되며, 부모 프로젝트가 없으면 탭에 정직한 안내가 표시됩니다.
@@ -2271,6 +2275,17 @@ CV Studio에서 저장된 채용 공고를 고르면, 흐릿한 한 줄 힌트�
 ### 내보내기
 
 **​.md 다운로드**, **PDF로 저장**, **복사**를 사용해 플랜을 앱 밖으로 가져가세요 — 앱의 AI 보고서 전반에서 쓰이는 것과 동일한 내보내기 컨트롤입니다. PDF는 기존 인라인 PDF 생성기를 거치고, Markdown은 직접 다운로드됩니다.
+
+### 커리어 작업 보드
+
+**{{t:nav.tasks}}**(`#/tasks`, **성장** 탐색 그룹)은 당신 자신의 커리어 작업 — 면접 준비, 학습 계획, 네트워킹 후속 조치 — 을 위한 개인 칸반 보드로, 채용 공고를 계속 추적하는 지원 트래커와는 별개입니다. 보드에는 세 개의 열 — **{{t:tasks.col.backlog}}**, **{{t:tasks.col.inProgress}}**, **{{t:tasks.col.done}}** — 이 있고 각 열에 실시간 개수가 표시되며, 열 사이에서 카드를 드래그하는 것 자체가 상태 변경입니다 — 이동은 단 하나의 정식 API 호출로 즉시 저장되고, 저장에 실패하면 카드는 정직한 토스트와 함께 원래 열로 되돌아갑니다. 키보드 경로도 같은 일을 합니다 — **←** / **→**로 포커스된 카드를 옮기고, **Enter**로 상세 대화상자를 엽니다 — 900px 미만에서는 카드별 상태 선택이 드래그 없이 같은 일을 합니다.
+
+작업이 속할 열의 **{{t:tasks.add}}** 버튼으로 작업을 만드세요. 상세 대화상자에는 **{{t:tasks.field.title}}**, 자유 텍스트 **{{t:tasks.field.notes}}**, 3단계 **{{t:tasks.field.priority}}**(높음 / 보통 / 낮음), 쉼표로 구분된 최대 8개의 **{{t:tasks.field.tags}}**가 있습니다 — **{{t:tasks.save}}**로 저장하고 확인을 거쳐 **{{t:tasks.delete}}**로 삭제합니다. 모든 것은 상위 프로젝트 데이터 폴더의 `data/career-tasks.json`에 저장됩니다 — 로컬 우선, 클라우드 없음.
+
+- **위치** — `#/tasks`, 성장 그룹의 **{{t:nav.tasks}}** 항목.
+- **이동** — 세 열 사이 드래그(또는 포커스된 카드에서 **←** / **→**) = 정식 상태 이동 한 번, 되돌림이 있는 낙관적 저장.
+- **만들기 / 편집** — 열마다 **{{t:tasks.add}}**; 상세: 제목, 메모, 우선순위, 태그(≤ 8, 쉼표 구분); **{{t:tasks.delete}}**는 먼저 확인합니다.
+- **저장** — `data/career-tasks.json`(사용자 레이어, 업데이트에도 유지).
 
 ## 28. 커리어 방향성 (`#/orientation`)
 

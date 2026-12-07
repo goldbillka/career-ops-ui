@@ -27,10 +27,11 @@ import { searchGetMatch } from './sources/getmatch.mjs';
 import { searchGeekJob } from './sources/geekjob.mjs';
 import { RU_CONFIG_KEYS } from './sources/registry.mjs';
 import { addPipelineUrl } from './parsers.mjs';
-import { sanitizeTsvField, normalizeScanUrl } from './scan-sanitize.mjs';
+import { sanitizeTsvField, normalizeScanUrl, safePostingUrl } from './scan-sanitize.mjs';
 import { normalizeUrl } from './url-key.mjs';
+import { closesAtIso } from './posting-close.mjs';
 import { makeTimeoutFetch } from './fetch-timeout.mjs';
-import { saveLastScan, snapshotKeepReason, loadSeenUrls as loadSeenUrlsShared } from './en-scanner.mjs';
+import { saveLastScan, snapshotKeepReason, loadSeenUrls as loadSeenUrlsShared, scanHistoryPolicy } from './en-scanner.mjs';
 import { withFileLock, atomicWrite } from './file-lock.mjs';
 import { buildLocationFilter, buildContentFilter, compileKeyword, compileKeywordList, foldAccents, cleanStringList } from './location-filter.mjs';
 import { buildTierFilter } from './classify-tier.mjs';
@@ -121,6 +122,9 @@ export function loadConfig() {
     queries,
     negative,
     boosts,
+    // CAR-263 (upstream #5905) — the recheck window scan.mjs applies to the
+    // same seen set, threaded to runRuScan's loadSeenUrls call.
+    historyPolicy: scanHistoryPolicy(portals),
     // v1.29.0 — default now pulls every RU source from the registry
     // (hh, habr, trudvsem, getmatch, geekjob). User's portals.yml
     // takes precedence if it explicitly lists `sources: [...]`.
@@ -176,10 +180,10 @@ function collisionWarnings(queries, negative) {
  * Read every URL ever seen (across data/scan-history.tsv AND
  * data/pipeline.md AND data/applications.md) so we never re-add a known one.
  */
-export function loadSeenUrls() {
+export function loadSeenUrls(policy = {}) {
   // One implementation for both scanners (en-scanner.mjs): normalised URLs, and
   // parent skipped_location / skipped_age history rows don't count as seen.
-  return loadSeenUrlsShared();
+  return loadSeenUrlsShared(policy);
 }
 
 // v1.76.0 — compile the negative list once (word-boundary matching for short
@@ -209,7 +213,7 @@ export async function runRuScan(opts = {}) {
   // (e.g. api.hh.ru from a blocked IP) can't hang the whole scan (v1.63.0).
   const { writeFiles = true, onLog = () => {}, onProgress = () => {}, fetchImpl = makeTimeoutFetch(), signal } = opts;
   const cfg = loadConfig();
-  const seen = loadSeenUrls();
+  const seen = loadSeenUrls(cfg.historyPolicy);
 
   const log = (s, line) => onLog(s, line);
   log('stdout', '━'.repeat(60));
@@ -249,6 +253,12 @@ export async function runRuScan(opts = {}) {
   const sourceFailures = {};
   // Per-call tally for the R-12 snapshot guard (every call failed → keep).
   const calls = { attempted: 0, failed: 0 };
+  // CAR-256 upstream wave — deliberate no-ports for THIS scanner:
+  //  - retry-after-sweep (#6675) is an EN-scanner mechanism: it re-runs boards
+  //    that lost a race against the CONCURRENT sweep. Queries here run one at
+  //    a time, so there is no burst for a retry to escape.
+  //  - partial-status (#6636) reads a board truncation signal; none of the
+  //    five RU sources tags its results, so there is nothing to read.
   let hhDisabled = false;
 
   // Compiled once, then applied per query. Previously this ran after the loop,
@@ -449,17 +459,26 @@ async function appendToPipeline(jobs) {
 function appendToHistory(jobs) {
   mkdirSync(PATHS.scanHistory.replace(/\/[^/]+$/, ''), { recursive: true });
   // v1.75.0 (#1098) — sanitize every TSV cell (newline-row-injection + formula).
-  const lines = jobs.map((j) =>
-    [
-      new Date().toISOString().slice(0, 10),
-      j.source,
-      j.id,
-      j.company,
-      j.title,
-      normalizeScanUrl(j.url),
-    ]
-      .map(sanitizeTsvField)
-      .join('\t')
-  );
+  // CAR-256 (#6597) — the same 7th `closes_at` cell the EN scanner appends
+  // (the posting's close day, YYYY-MM-DD, or empty), so both scanners store
+  // the day the pipeline surface joins back onto the queue.
+  // #7591 (parent parity) — a posting whose URL is not http(s) gets NO row:
+  // the parent filters such offers out of the write (see the EN scanner's
+  // appendToHistory for the re-append reasoning).
+  const lines = jobs
+    .map((j) =>
+      [
+        new Date().toISOString().slice(0, 10),
+        j.source,
+        j.id,
+        j.company,
+        j.title,
+        safePostingUrl(j.url),
+        closesAtIso(j.closesAt) || closesAtIso(j),
+      ]
+    )
+    .filter((cells) => cells[5] !== '')
+    .map((cells) => cells.map(sanitizeTsvField).join('\t'));
+  if (lines.length === 0) return;
   appendFileSync(PATHS.scanHistory, lines.join('\n') + '\n');
 }

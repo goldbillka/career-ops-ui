@@ -18,8 +18,20 @@
  *   - `block` match                       → reject (takes precedence over allow).
  *   - `allow` empty                       → pass (already cleared block).
  *   - `allow` non-empty                   → must match ≥ 1 keyword.
- *   - All matches: case-insensitive substring.
+ *   - `positive` non-empty               → must match ≥ 1 keyword.
+ *   - All matches: case-insensitive substring — EXCEPT a two-uppercase-letter
+ *     entry ("IN", "DE"): an ISO country code matches case-sensitively as a
+ *     whole word against the original-case location (CAR-256, #6616).
+ *   - EXCEPT an entry spelled "DC" / "D.C." (any case): it matches EITHER
+ *     spelling of Washington, DC as a whole word ("DC", "D.C.", …) instead of
+ *     the plain substring, which never matched "D.C." (parent #7296).
+ *   - EXCEPT a bare "Washington" entry in `allow` / `always_allow`: it matches
+ *     the STATE, so the city of Washington, DC is read out of the location
+ *     string first — "Seattle, Washington" passes and "Washington, DC" does
+ *     not (parent #7296). `block` / `block_hard` keep matching both.
  */
+
+import { isCountryKeyword } from './sources/_country.mjs';
 
 // ── Keyword prefixes (parity with the parent's title-keywords.mjs) ──
 // `title_filter` and `content_filter` both default to case-insensitive
@@ -168,6 +180,66 @@ export function compileKeywordList(arr, compiler = compileKeyword) {
 }
 
 /**
+ * CAR-256 (parent parity, upstream #6616) — compile one raw `location_filter`
+ * entry into a matcher `(lower, original) => boolean`.
+ *
+ * An entry written as two uppercase letters ("IN", "DE") is an ISO country
+ * code. Lowercased like every other keyword it would substring-match the
+ * plain word "in" in "Anywhere in the World" (#6605), so it is matched as a
+ * whole word against the ORIGINAL-case location instead. Lowercase and
+ * mixed-case entries keep the case-insensitive substring behavior. Each
+ * entry is judged on its own spelling, so ['IN', 'in'] compiles one
+ * case-sensitive code and one case-insensitive word.
+ *
+ * Parent #7296 — a "DC"/"D.C." entry (any case) compiles to the parent's
+ * DC_LOCATION_RE, matching either spelling of Washington, DC as a whole word:
+ * as an ISO-code entry "DC" never matched "D.C." and as a lowercase substring
+ * it never matched either. In `allow` / `always_allow` a bare "Washington"
+ * entry matches the STATE only (`stateNameSkipsDc`): the city of Washington,
+ * DC is rewritten to "district of columbia" before the substring test, so
+ * "Washington, DC" no longer passes through the state name while
+ * "Seattle, Washington" keeps matching. `block` / `block_hard` never skip —
+ * a block written as "Washington" cannot get weaker.
+ *
+ * web-ui keeps its substring idiom for non-ISO entries (the parent's
+ * word-boundary location compiler stays a documented no-port), so the ONLY
+ * whole-word matchers here are the ISO-code one and the DC one — where
+ * substring matching is actively wrong.
+ * @param {string} entry raw, untrimmed config entry
+ * @param {{ stateNameSkipsDc?: boolean }} [opts]
+ * @returns {(lower: string, original: string) => boolean}
+ */
+// The city part of Washington, DC is the name of a US state (#7296). Two
+// consequences, parent verbatim:
+//   - an entry spelled DC or D.C. (any case) matches either spelling, in
+//     every tier — as an ISO code "DC" never matched "D.C.".
+//   - in `allow` / `always_allow` (not in `block*`) the state name
+//     "Washington" no longer matches the city of Washington, DC, so
+//     "Seattle, Washington" passes and "Washington, DC" does not, while
+//     "Seattle, Washington; Washington, DC" still passes on its Seattle
+//     part. The abbreviation "WA" is not read as the state, so list "WA"
+//     separately to admit "Seattle, WA".
+const DC_TOKEN = String.raw`d\.?\s?c(?:\.|(?![\p{L}\p{M}\p{N}]))`;
+const DC_ENTRY_RE = /^d\.?\s?c\.?$/i;
+const DC_LOCATION_RE = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${DC_TOKEN}`, 'u');
+const DC_CITY_RE = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])washington\\s*[,(\\-\u2013\u2014]?\\s*(?:district of columbia|${DC_TOKEN})`, 'gu');
+const withoutDcCity = (lower) => lower.replace(DC_CITY_RE, 'district of columbia');
+
+export function compileLocationEntry(entry, { stateNameSkipsDc = false } = {}) {
+  const trimmed = entry.trim();
+  if (DC_ENTRY_RE.test(trimmed)) return (lower) => DC_LOCATION_RE.test(lower);
+  if (stateNameSkipsDc && trimmed.toLowerCase() === 'washington') {
+    return (lower) => withoutDcCity(lower).includes('washington');
+  }
+  if (!/^[A-Z]{2}$/.test(trimmed)) {
+    const k = trimmed.toLowerCase();
+    return (lower) => lower.includes(k);
+  }
+  const re = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${trimmed}(?![\\p{L}\\p{M}\\p{N}])`, 'u');
+  return (_lower, original) => typeof original === 'string' && re.test(original);
+}
+
+/**
  * Compile a lowercased `content_filter` keyword into a matcher.
  *
  * `content_filter` matches the job DESCRIPTION, and its default has always been
@@ -218,6 +290,14 @@ export function buildTitleFilter(titleFilter) {
   };
 }
 
+// Whole labels only: a substring must not promote qualified or negated
+// geography ("Worldwide except Canada", "Not worldwide") to worldwide.
+const WORLDWIDE_LOCATION_LABELS = new Set([
+  'worldwide',
+  'anywhere in the world',
+  'remote (worldwide)',
+]);
+
 /**
  * `strict: true` (opt-in, parent parity career-ops @ 98e62de4, #3276): when a
  * restricting tier (`allow` / `block` / `block_hard`) is configured, a posting
@@ -225,6 +305,12 @@ export function buildTitleFilter(titleFilter) {
  * over a source that never returns a location otherwise silently inverts the
  * filter — the "only these places" allow list is never consulted.
  * `strict: true` alone restricts nothing and stays inert.
+ *
+ * #6413 / parent #6553 — whole-location worldwide labels. When BOTH allow
+ * lists are written entirely in country terms and `strict` is off, a posting
+ * located exactly "Worldwide" / "Anywhere in the World" / "Remote (worldwide)"
+ * passes: known worldwide eligibility is not missing location data. block /
+ * block_hard still win, and qualified labels never match (whole labels only).
  *
  * v1.248.1 (CAR-60, parent parity — scan.mjs #652/#4549 lineage): the parent's
  * `always_allow` and `block_hard` tiers. `always_allow` beats `block` — a
@@ -244,28 +330,92 @@ export function buildLocationFilter(locationFilter) {
   if (!locationFilter || typeof locationFilter !== 'object') return () => true;
   // Blank / non-string entries are dropped: `block: [""]` is a substring of every
   // location and used to reject the whole scan; a null became the text "null".
-  const allow = cleanStringList(locationFilter.allow).map((k) => k.toLowerCase());
-  const block = cleanStringList(locationFilter.block).map((k) => k.toLowerCase());
+  // CAR-256 (parent parity, #6616) — entries compile through
+  // compileLocationEntry, so a two-uppercase-letter entry ("IN", "DE") matches
+  // case-sensitively as a whole word against the ORIGINAL-case location while
+  // every other spelling keeps the lowercased substring behavior. The
+  // lowercased keyword lists below stay for the country-only worldwide check.
+  const match = (list, opts) => cleanStringList(list).map((entry) => compileLocationEntry(entry, opts));
+  const allowKeywords = cleanStringList(locationFilter.allow).map((k) => k.toLowerCase());
+  // #7296 — in allow / always_allow a bare "Washington" names the STATE: the
+  // city of Washington, DC is read out before the substring test. block /
+  // block_hard compile without the skip, so a block cannot get weaker.
+  const allow = match(locationFilter.allow, { stateNameSkipsDc: true });
+  const block = match(locationFilter.block);
   // v1.248.1 (CAR-60) — the parent's tier model (scan.mjs #652/#4549):
   //   block_hard match → reject (the only tier always_allow cannot override)
   //   always_allow match → pass (takes precedence over block)
   //   block match → reject
   //   allow empty → pass; non-empty → ≥ 1 match
-  const alwaysAllow = cleanStringList(locationFilter.always_allow).map((k) => k.toLowerCase());
-  const blockHard = cleanStringList(locationFilter.block_hard).map((k) => k.toLowerCase());
+  const alwaysAllowKeywords = cleanStringList(locationFilter.always_allow).map((k) => k.toLowerCase());
+  const alwaysAllow = match(locationFilter.always_allow, { stateNameSkipsDc: true });
+  const blockHard = match(locationFilter.block_hard);
   const strict = locationFilter.strict === true && (allow.length > 0 || block.length > 0 || blockHard.length > 0);
+  // #6413 / parent #6553 — the worldwide-label fallback. Only when the user
+  // targeted COUNTRIES exclusively (both allow-lists contain nothing but exact
+  // country names/aliases/ISO codes) and did not opt into strict: a posting
+  // located exactly "Worldwide" is then eligible everywhere the list names,
+  // not missing location data. City-only or mixed city/country targeting is
+  // deliberately NOT widened.
+  const countryOnlyAllow = allowKeywords.length > 0
+    && [...alwaysAllowKeywords, ...allowKeywords].every(isCountryKeyword);
 
   return (location) => {
     // Nothing to judge on → pass (don't penalize missing data), unless strict.
-    // Whitespace-only is "nothing" too.
-    if (!location || !String(location).trim()) return !strict;
-    const lower = String(location).toLowerCase();
-    if (blockHard.length > 0 && blockHard.some((k) => lower.includes(k))) return false;
-    if (alwaysAllow.length > 0 && alwaysAllow.some((k) => lower.includes(k))) return true;
-    if (block.length > 0 && block.some((k) => lower.includes(k))) return false;
+    // Whitespace-only is "nothing" too, and a non-string value carries no
+    // location either (parent semantics: typeof check, not String() coercion).
+    const original = typeof location === 'string' ? location.trim() : '';
+    const lower = original.toLowerCase();
+    if (lower === '') return !strict;
+    // ISO-code matchers test the ORIGINAL case; every other matcher tests the
+    // lowercased copy. Same call shape for both.
+    const matches = (list) => list.some((m) => m(lower, original));
+    if (blockHard.length > 0 && matches(blockHard)) return false;
+    if (alwaysAllow.length > 0 && matches(alwaysAllow)) return true;
+    if (block.length > 0 && matches(block)) return false;
     if (allow.length === 0) return true;
-    return allow.some((k) => lower.includes(k));
+    if (matches(allow)) return true;
+    // Whole labels only: a substring test would promote qualified or negated
+    // geography ("Worldwide except Canada", "Not worldwide") to worldwide.
+    // Deliberately AFTER block, so a blocked keyword in the label still rejects.
+    if (!strict && countryOnlyAllow && WORLDWIDE_LOCATION_LABELS.has(lower)) return true;
+    return false;
   };
+}
+
+/**
+ * Whether the company+role dedupe key includes location (upstream #6784,
+ * parent scan.mjs `resolveDedupIncludeLocation` @ f4ebc459).
+ *
+ * Collapsing every city of one role into a single entry is deliberate and
+ * stays the default: companies that open one req per city would otherwise
+ * leak a city variant per scan. But when a
+ * `location_filter.workplace_policy` is set the user's eligibility is
+ * location-bound — the policy, not the filter, names the places a person
+ * can take, so the filter cannot choose between "London, UK" and "Dublin,
+ * IE" and the dedupe must not silently keep whichever city the provider
+ * returned first. Behind a policy the key includes location and each
+ * allowed city survives.
+ *
+ * Strict booleans win over the policy inference: an explicit
+ * `scan_history.dedup_include_location: true` turns it on, an explicit
+ * `false` stays off even with a policy set, and a stray string or number is
+ * a typo whose safe reading is the default behavior, not a pipeline full of
+ * city variants the user never asked for.
+ *
+ * web-ui's scanners currently dedupe by canonical URL (url-key.mjs), so no
+ * in-repo consumer reads this switch yet — it is the shared config switch,
+ * mirrored with the parent's exact semantics, for any company+role key
+ * consumer (the same role the parent reads it for).
+ *
+ * @param {object} [config] - Parsed portals.yml.
+ * @returns {boolean} Whether the location joins the company+role dedupe key.
+ */
+export function resolveDedupIncludeLocation(config = {}) {
+  if (config.scan_history?.dedup_include_location === true) return true;
+  if (config.scan_history?.dedup_include_location === false) return false;
+  const policy = config.location_filter?.workplace_policy;
+  return !!policy && typeof policy === 'object' && !Array.isArray(policy);
 }
 
 /**

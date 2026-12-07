@@ -95,7 +95,7 @@ career-ops toca):
 | **Arquetipo** | Un perfil de rol objetivo en `config/profile.yml`. La rúbrica pondera coincidencias de skills contra el arquetipo activo — **el campo más importante**. |
 | **Pipeline** | `data/pipeline.md` — inbox de URLs de JD pendientes de evaluación. |
 | **Tracker** | `data/applications.md` — tabla GFM histórica de cada evaluación + estado de candidatura. |
-| **Report** | `reports/<NNN>-<company>-<DATE>.md` — evaluación A–F completa por JD, con puntuación + legitimidad en el header. |
+| **Report** | `reports/<NNN>-<company>-<DATE>.md` — evaluación A–G completa por JD, con puntuación + legitimidad en el header. |
 | **Scan history** | `data/scan-history.tsv` — log append-only; previene duplicados entre scans. |
 | **Proof points** | Bloques de evidencia STAR+R extraídos de `cv.md`, reutilizados a través de evaluación, respuestas de apply y preparación de entrevistas. |
 | **JD store** | `jds/jd-<date>-<ts>.txt` — descripciones de empleo verbatim guardadas durante la evaluación para el audit trail. |
@@ -1222,30 +1222,18 @@ la llamada API — mismo efecto).
    completamente formado que puedes pegar en Claude Code, ChatGPT, o
    cualquier otro LLM.
 
-### Secciones de salida (A-F canónicas de career-ops.org)
+### Secciones de salida (A–G — `modes/oferta.md`)
 
-> **Realineación v1.15.0.** Las letras de bloque ahora coinciden con
-> el [schema canónico de career-ops.org](https://career-ops.org/docs).
-> Los reportes pre-v1.15 usaban A–G (con `C=Risks`, `F=Verdict`,
-> `G=Legitimacy`); seguimos renderizándolos tal cual por
-> compatibilidad hacia atrás, pero los reportes nuevos emiten A–F con
-> la semántica canónica de abajo. Score y Legitimacy ahora viven en
-> el header del reporte (`score: 4.2/5`, `legitimacy: High|Medium|Low`).
+> La plantilla actual `modes/oferta.md` produce siete secciones A–G. El resultado 0–5 y el estado breve de legitimidad figuran en la cabecera; G contiene la comprobación detallada de la oferta. H incluye borradores de respuestas solo si la puntuación es al menos 4,5. Las letras no son las cinco dimensiones de puntuación. Los informes anteriores se muestran sin modificarlos.
 
-A. **Role Summary** — recapitulación de 3 bullets (riesgos
-mencionados inline).
-B. **CV Match** — top 3 skills coincidentes + top 3 ausentes.
-C. **Strategy** — recomendación: apply now / contacto first / deep
-first / skip. Antes de v1.15 era `Risks`.
-D. **Compensation** — relativa a tu `target.comp_total_min_usd`
-(legacy) o `compensation.target_range` (canónico).
-E. **Personalization** — ángulo para liderar, framing por arquetipo,
-ganchos a mencionar en cover letter / outreach. Antes de v1.15 era
-`Application Strategy`.
-F. **STAR stories** — 1–3 bloques S-T-A-R listos-para-pegar adaptados
-al rol. Antes de v1.15 era `Verdict` (puntuación cruda); la
-puntuación ahora aparece en el header del reporte junto a
-`legitimacy`.
+A. **Role Summary**
+B. **Match with CV**
+C. **Level and Strategy**
+D. **Comp and Demand**
+E. **Customization Plan**
+F. **Interview Plan**
+G. **Posting Legitimacy**
+H. **Draft Application Answers**
 
 ### Guardar el reporte
 
@@ -1337,23 +1325,7 @@ El badge de estado de cada fila es también un **select** — elige una etapa y 
 
 **Tablero de pestañas de etapa (v1.131.0).** Encima de la tabla, una **franja de pestañas de etapa** permite recorrer el embudo: una pestaña **All** más una por cada estado canónico, cada una mostrando un recuento en vivo de todo el historial —**incluidas las etapas con recuento cero**, para que el embudo completo sea siempre visible de un vistazo. Pulsa una etapa para filtrar la tabla a esa etapa; púlsala de nuevo para volver a **All**. Las pestañas (y el plegado de alias de estado localizados/legacy de los recuentos) provienen de `GET /api/tracker/stages`, que lee el mismo `templates/states.yml` que usa el servidor — así el conjunto de pestañas se mantiene sincronizado automáticamente con el vocabulario de estados del padre, sin lista fija en la página. La búsqueda, el filtro de puntuación, las columnas ordenables y el informe/PDF/legitimidad por fila no cambian; con los logos activados, la empresa de cada fila muestra una marca.
 
-**Vista kanban (v2).** El mismo tablero también se lee como un
-**kanban** de arrastrar-y-soltar: una columna por estado canónico
-(título anunciado como *{{t:track.kanbanBoardAria}}*, `track.kanbanBoardAria`),
-una tarjeta por candidatura. Arrastra una tarjeta a otra columna — o
-enfócala y pulsa **Mover** — y el cambio se
-**previsualiza antes de escribir nada** (`track.kanbanMoveHint`); un movimiento confirmado
-registra entrada en el diario de outcomes y reescribe
-`data/applications.md`, y la tarjeta te lo dice (`track.moveJournal`)
-— para devolver un estado, usa el botón **Outcome** de la fila. Las
-columnas que el pipeline gestiona por sí mismo (y `Discarded`, cuya
-semántica solo tú puedes elegir) se renderizan de solo lectura
-(`track.kanbanReadOnly`) y rechazan drops. Si el grabador de outcomes
-del padre falta, los movimientos se desactivan con una nota honesta
-(`track.kanbanMovesOff`). Mientras el tablero carga muestra las mismas
-filas con brillo que el resto de la app, y un tablero vacío dice
-**No hay candidaturas** (`track.kanbanEmpty`) con un puntero al pipeline
-(`track.emptyBody`).
+**Vista kanban (reconstruida en v1.269.0).** El tablero de arrastrar y soltar se convirtió en una única vista de embudo — ver **Tablero kanban de embudo** abajo. El kanban anterior con vista previa (tablero anunciado como *{{t:track.kanbanBoardAria}}*, movimientos previsualizados antes de escribirse, columnas del pipeline de solo lectura) ya no se monta.
 
 La whitelist de estados se aplica del lado del servidor; enviar
 cualquier otra cosa en un `POST /api/tracker` cae por defecto a
@@ -1374,6 +1346,18 @@ apply` (ver §14).
 | `PDF` | ✅ una vez que `generate-pdf.mjs` tuvo éxito para esta fila. |
 | `Report` | Enlace markdown al `reports/*.md` correspondiente. |
 | `Notes` | Texto libre, capado a 200 chars. |
+
+### Tablero kanban de embudo (v1.269.0)
+
+La vista de tablero del tracker se reconstruyó como un único **embudo kanban**: cambia con el alternador **{{t:track.viewTable}} | {{t:kanban.tab}}** sobre la tabla — la tabla sigue siendo el modo por defecto y tu elección se recuerda por navegador. En vez de filas tienes una columna por etapa canónica, **incluidas las vacías**, cada una con un contador en vivo, así que todo el embudo se ve de un vistazo.
+
+**Mover una tarjeta.** Arrástrala a otra columna — el cambio se guarda de inmediato con el escritor canónico del tracker (`set-status.mjs` bajo el bloqueo de applications); si el guardado falla, la tarjeta vuelve a su columna con un aviso honesto. Cada columna canónica acepta tarjetas, incluso una vacía; las tarjetas de la columna final **{{t:track.kanbanOther}}** (un estado que el vocabulario canónico no conoce) pueden arrastrarse a cualquier etapa canónica, pero esa columna no acepta depósitos.
+
+**Teclado y lectores de pantalla.** Una tarjeta es enfocable: **←** / **→** la mueven a la etapa anterior / siguiente, **Enter** abre su menú. Los contadores de columna se anuncian al cambiar, y cada tarjeta lleva una etiqueta hablada (`#{num} {company}, {role} — {stage}`).
+
+**Notas y hora de entrevista.** **Enter** (o el botón ⋯) abre el diálogo **{{t:kanban.modalTitle}}**: **{{t:kanban.notes}}** en texto libre y una **{{t:kanban.interviewAt}}** (fecha y hora). Guardar las escribe en la celda Notes de la fila mediante el escritor canónico de notas — el estado no cambia — y el diálogo siempre prellena los últimos valores guardados, porque las notas son un diario de solo adiciones.
+
+**En el móvil.** Por debajo de 900 px el tablero se vuelve una tira de desplazamiento horizontal. Arrastrar funciona donde la plataforma lo permite, y nada lo exige: el selector **{{t:kanban.status}}** dentro del menú de la tarjeta mueve cualquier tarjeta sin arrastrar.
 
 ### Filtros
 
@@ -1624,7 +1608,7 @@ Dos rutas para el envío real:
 **Actualizaciones automáticas al confirmar `Submitted.`:**
 
 - El estado cambia `Evaluated → Applied` en `data/applications.md`.
-- Las respuestas rellenadas persisten en la Section G del reporte
+- Las respuestas rellenadas persisten en la `## Application Answers` del reporte
   para referencia futura.
 
 **Handoff al tracker:**
@@ -1872,7 +1856,7 @@ Health, copia el output, y busca el issue en el tracker en
 
 ## 17. Cómo añadir una nueva fuente de portal de empleo
 
-career-ops-ui trata cada bolsa de empleo como un **adapter** — un único archivo bajo [`server/lib/sources/<slug>.mjs`](../../server/lib/sources/) que sabe cómo obtener y normalizar los resultados de una bolsa concreta. Actualmente el registro `server/lib/sources/` incluye **129** fuentes — **124 en inglés + 5 rusos**. El conjunto en inglés abarca los principales ATS (Greenhouse / Ashby / Lever / Workable / SmartRecruiters / Workday), agregadores de todo el board seleccionados por un `provider:` explícito (RemoteOK, Remotive, We Work Remotely, NoDesk, Get on Board, Amazon, …), y ATS por tenant autodetectados desde un host `careers_url` o una URL `api:` explícita (BambooHR, Personio, Recruitee, Teamtailor, Avature, SAP SuccessFactors, …). Los paneles de la plataforma **Deel** (`jobs.deel.com/<slug>` — el board multi-tenant donde publican Klarna y otros) se autodetectan desde la URL: añadir uno son dos líneas en portals.yml. **La lista completa nunca hace falta contarla a mano aquí — se autodescubre desde `server/lib/sources/` y se muestra en vivo en el desplegable Source de `#/scan`.** Consulta §5 para el YAML y `docs/portals-examples.md` para entradas listas para copiar y pegar.
+career-ops-ui trata cada bolsa de empleo como un **adapter** — un único archivo bajo [`server/lib/sources/<slug>.mjs`](../../server/lib/sources/) que sabe cómo obtener y normalizar los resultados de una bolsa concreta. Actualmente el registro `server/lib/sources/` incluye **141** fuentes — **136 en inglés + 5 rusos**. El conjunto en inglés abarca los principales ATS (Greenhouse / Ashby / Lever / Workable / SmartRecruiters / Workday), agregadores de todo el board seleccionados por un `provider:` explícito (RemoteOK, Remotive, We Work Remotely, NoDesk, Get on Board, Amazon, …), y ATS por tenant autodetectados desde un host `careers_url` o una URL `api:` explícita (BambooHR, Personio, Recruitee, Teamtailor, Avature, SAP SuccessFactors, …). Los paneles de la plataforma **Deel** (`jobs.deel.com/<slug>` — el board multi-tenant donde publican Klarna y otros) se autodetectan desde la URL: añadir uno son dos líneas en portals.yml. **La lista completa nunca hace falta contarla a mano aquí — se autodescubre desde `server/lib/sources/` y se muestra en vivo en el desplegable Source de `#/scan`.** Consulta §5 para el YAML y `docs/portals-examples.md` para entradas listas para copiar y pegar.
 
 > **v1.69.0 (P-14) — auto-descubrimiento drop-in.** Añadir una 12.ª fuente es ahora
 > una **operación de soltar el archivo**. El registro
@@ -2140,11 +2124,11 @@ Cada entrada muestra hora local, mensaje humano y, si existe, el postfix técnic
 
 ## 19. Localizar la aplicación a tu idioma
 
-La interfaz se distribuye en 19 idiomas (English, Español, Français, Português, 한국어, 日本語, Русский, 简体中文, 繁體中文, Polski, Українська, Dansk, العربية, Deutsch, Italiano, Türkçe, हिन्दी, தமிழ், Tiếng Việt). Cada etiqueta en pantalla proviene de un diccionario de traducciones, y puedes añadir o corregir un idioma sin tocar la lógica de la app.
+La interfaz se distribuye en 18 idiomas (English, Español, Français, Português, 한국어, 日本語, Русский, 简体中文, 繁體中文, Polski, Dansk, العربية, Deutsch, Italiano, Türkçe, हिन्दी, தமிழ், Tiếng Việt). Cada etiqueta en pantalla proviene de un diccionario de traducciones, y puedes añadir o corregir un idioma sin tocar la lógica de la app.
 
 **Dónde viven las traducciones.** Desde la v1.60.0 cada idioma es su propio archivo en `public/js/lib/locales/` — `i18n-dict.en.js`, `i18n-dict.es.js`, `i18n-dict.ru.js`, etc. — una lista simple de pares `'clave': 'texto'`. Un `i18n-dict.aliases.js` compartido permite que claves que deben leerse igual (una etiqueta del menú y el título de su página) apunten a una sola traducción. `i18n-dict.js` los ensambla al cargar; nunca lo edites.
 
-**Corregir o añadir un texto.** Abre el archivo de tu idioma, busca la clave (p. ej. `'nav.scan'`) y edita el texto. Para añadir una etiqueta nueva, agrega la misma clave a **los 19** archivos de idioma con el valor traducido y úsala en la página con `t('tu.clave')`. Ejecuta `npm test` — falla si a algún idioma le falta la clave, así nada se publica a medio traducir.
+**Corregir o añadir un texto.** Abre el archivo de tu idioma, busca la clave (p. ej. `'nav.scan'`) y edita el texto. Para añadir una etiqueta nueva, agrega la misma clave a **los 18** archivos de idioma con el valor traducido y úsala en la página con `t('tu.clave')`. Ejecuta `npm test` — falla si a algún idioma le falta la clave, así nada se publica a medio traducir.
 
 **Añadir un idioma nuevo.** Copia `i18n-dict.en.js` a `i18n-dict.<código>.js`, traduce cada valor y registra el código en `i18n.js` (la lista de idiomas + autodetección del navegador), en el ensamblador `i18n-dict.js`, y añade una línea `<script>` en `index.html`. La lista completa — incluido el snapshot de tests y los archivos de ayuda / README — está en `docs/LOCALIZATION.md`.
 
@@ -2331,6 +2315,22 @@ La pestaña **Mi pipeline** grafica tu propio tracker de candidaturas — nada e
 
 La pestaña **Tendencia de roles objetivo** es la vista original: recuento de vacantes y salario mediano por país para tus roles objetivo, agregados a partir de tu último escaneo, con un selector de moneda y un resumen de **Vacantes por rol objetivo**. **Guardar snapshot** registra el agregado actual para que puedas observar cómo se mueven los recuentos de vacantes con el tiempo, y la línea de tendencia relee esos snapshots. Los datos escasos son esperables y se etiquetan como indicativos — nunca se rellenan con números inventados.
 
+### Estadísticas detalladas (v1.269.0)
+
+La pestaña **{{t:statsd.tab}}** convierte cada aplicación y cada vacante escaneada en un conjunto de datos filtrable — salarios en la moneda que elijas, cuatro gráficos y una tabla ordenable con enlaces profundos a `#/reports`.
+
+- **{{t:statsd.currency}}** — conversión USD→EUR/RUB/GBP/CNY a tipos aproximados documentados; todas las cifras, ejes y columnas la siguen (una moneda desconocida cae a USD en vez de adivinar).
+
+- **{{t:statsd.period}}** — último mes / último trimestre / último año / todo el tiempo. Las entradas sin fecha utilizable quedan fuera de los períodos acotados (honesto, no adivinado) y solo cuentan en «todo el tiempo».
+
+- **{{t:statsd.search}}** y chips de facetas — búsqueda por subcadena de empresa y rol, más chips **{{t:statsd.facet.country}}** / **{{t:statsd.facet.status}}** / **{{t:statsd.facet.source}}** con contadores en vivo. Los chips se combinan: dentro de un grupo basta uno, entre grupos deben coincidir todos; **{{t:statsd.reset}}** lo borra todo.
+
+- **Cuatro gráficos** — {{t:statsd.chart.salary}} (mínimo / mediana / máximo por país), {{t:statsd.chart.funnel}}, {{t:statsd.chart.monthly}} y {{t:statsd.chart.companies}}.
+
+- **Profundizar** — una tabla ordenable por vacante bajo tarjetas KPI (entradas, entradas con salario analizado, países, empresas); la celda de empresa es un enlace real a `#/reports/{slug}` cuando la fila tiene informe.
+
+La moneda de visualización y el período persisten entre recargas (`career-ops-ui:statsCurrency` / `career-ops-ui:statsPeriod` en localStorage).
+
 ### Histórico y compensación
 
 La pestaña **Histórico** (v1.118.0) retransmite, en solo lectura, dos scripts del padre de cero tokens: `stats.mjs` — el resumen histórico de tu tracker, las tasas del embudo acumulado (respuesta / entrevista / oferta), los totales del escáner y la cobertura de portales — y `salary-gap.mjs` — compensación deseada vs anunciada vs real por candidatura, consolidada desde los Machine Summary de los informes y `data/salary-observations.tsv`. Las muestras pequeñas se marcan como orientativas; sin el proyecto padre la pestaña muestra una nota honesta.
@@ -2354,6 +2354,17 @@ El plan aparece en un área de texto editable — ajusta lo que quieras y luego 
 ### Exportar
 
 Usa **Descargar .md**, **Guardar como PDF** o **Copiar** para sacar el plan de la aplicación — los mismos controles de exportación que se usan en todos los informes de IA de la app. El PDF pasa por el generador de PDF en línea existente; el Markdown es una descarga directa.
+
+### Tablero de tareas profesionales
+
+**{{t:nav.tasks}}** (`#/tasks`, en el grupo de navegación **Crecimiento**) es un kanban personal para tu propio trabajo profesional — preparación de entrevistas, planes de aprendizaje, seguimientos de contactos — separado del tracker de aplicaciones, que sigue evaluando ofertas. El tablero tiene tres columnas — **{{t:tasks.col.backlog}}**, **{{t:tasks.col.inProgress}}** y **{{t:tasks.col.done}}**, cada una con un contador en vivo — y arrastrar una tarjeta entre ellas *es* el cambio de estado: el movimiento se guarda de inmediato con una única llamada canónica a la API y, si el guardado falla, la tarjeta vuelve a su columna con un aviso honesto. El recorrido de teclado lo replica — **←** / **→** mueven la tarjeta enfocada, **Entrar** abre el diálogo de detalles — y por debajo de 900 px un selector de estado por tarjeta hace lo mismo sin arrastrar.
+
+Crea una tarea con el botón **{{t:tasks.add}}** de la columna donde pertenezca. El diálogo de detalles contiene **{{t:tasks.field.title}}**, **{{t:tasks.field.notes}}** de texto libre, una **{{t:tasks.field.priority}}** de tres niveles (alta / normal / baja) y hasta ocho **{{t:tasks.field.tags}}** separadas por comas; guarda con **{{t:tasks.save}}** o elimina tras una confirmación con **{{t:tasks.delete}}**. Todo persiste en `data/career-tasks.json` en la carpeta de datos de tu proyecto padre — local primero, sin nube.
+
+- **Dónde** — `#/tasks`, la entrada **{{t:nav.tasks}}** bajo Crecimiento.
+- **Mover** — arrastrar entre las tres columnas (o **←** / **→** con la tarjeta enfocada) = un cambio de estado canónico, optimista y con reversión.
+- **Crear / editar** — **{{t:tasks.add}}** por columna; detalles: título, notas, prioridad, etiquetas (≤ 8, separadas por comas); **{{t:tasks.delete}}** pide confirmación primero.
+- **Almacenamiento** — `data/career-tasks.json` (capa de usuario, sobrevive a las actualizaciones).
 
 ## 28. Orientación profesional (`#/orientation`)
 

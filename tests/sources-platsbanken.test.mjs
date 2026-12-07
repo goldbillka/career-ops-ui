@@ -8,8 +8,10 @@
  * country location), the host/port pin, the 21-page source ceiling, and the
  * pagination rules (a pre-aborted scan throws; a page-1 failure marks the
  * keyword failed while ALL keywords failing throws; a later-page failure or
- * envelope throw keeps the partials; a short RAW page ends the walk; a cap
- * stop tags platsbankenTruncated). No network — parsePlatsbankenResponse is
+ * envelope throw keeps the partials AND marks the board partial (the canonical
+ * `truncated` marker, upstream #6804); a short RAW page ends the walk unmarked;
+ * a cap stop marks it page-cap or source-cap — first cause seen wins).
+ * No network — parsePlatsbankenResponse is
  * pure; fetchPlatsbanken runs on a fake fetchImpl.
  */
 import { test } from 'node:test';
@@ -124,6 +126,40 @@ test('platsbanken: parsePlatsbankenResponse — full row mapping', () => {
   assert.equal(jobs[1].postedAt, undefined, 'a null publication_date adds no postedAt');
 });
 
+// CAR-256 (parent parity, upstream #6597) — the API's `application_deadline`
+// is the posting close date: a real calendar day (folded from the API's
+// datetime shapes) is copied to `closesAt`; anything that is not a calendar
+// day adds no closesAt at all.
+test('platsbanken: parsePlatsbankenResponse — application_deadline becomes closesAt', () => {
+  // The API's own datetime shape (no zone) folds to its calendar day.
+  const datetime = parsePlatsbankenResponse({
+    total: { value: 1 },
+    hits: [hit(1, { application_deadline: '2026-11-11T23:59:59' })],
+  });
+  assert.equal(datetime[0].closesAt, '2026-11-11');
+  // A plain YYYY-MM-DD is already a day.
+  const plain = parsePlatsbankenResponse({
+    total: { value: 1 },
+    hits: [hit(1, { application_deadline: '2026-12-01' })],
+  });
+  assert.equal(plain[0].closesAt, '2026-12-01');
+  // A zoned instant folds to its UTC calendar day.
+  const zoned = parsePlatsbankenResponse({
+    total: { value: 1 },
+    hits: [hit(1, { application_deadline: '2026-11-11T23:59:00+02:00' })],
+  });
+  assert.equal(zoned[0].closesAt, '2026-11-11');
+  // Not a calendar day (2026-02-31 does not exist) → no closesAt key.
+  const bad = parsePlatsbankenResponse({
+    total: { value: 1 },
+    hits: [hit(1, { application_deadline: '2026-02-31T00:00:00' })],
+  });
+  assert.ok(!('closesAt' in bad[0]), 'an impossible day adds no closesAt');
+  // A missing deadline adds nothing.
+  const none = parsePlatsbankenResponse({ total: { value: 1 }, hits: [hit(1)] });
+  assert.ok(!('closesAt' in none[0]), 'no deadline adds no closesAt');
+});
+
 test('platsbanken: parsePlatsbankenResponse — malformed rows are skipped, empty hits is an empty board', () => {
   assert.deepEqual(parsePlatsbankenResponse({ hits: [] }), []);
   const jobs = parsePlatsbankenResponse({
@@ -212,6 +248,24 @@ test('platsbanken: fetchPlatsbanken — keyword from the entry, profile-keywords
   assert.equal(jobs[0].salary, '');
 });
 
+// CAR-256 (#6597) — the scanner's history writer reads `closesAtIso(j.closesAt)`
+// off the NORMALIZED row, so normalize must carry the day through or the
+// close-date storage is dead code for this board.
+test('platsbanken: fetchPlatsbanken — the web-ui row shape carries closesAt through normalize', async () => {
+  const closable = hitPage(0, 2).hits.map((h) => ({ ...h, application_deadline: '2026-11-11T23:59:59' }));
+  const fetchImpl = makeFetch({
+    'data engineer': [{ total: { value: 2 }, hits: closable }],
+  });
+  const jobs = await fetchPlatsbanken(SEARCH_URL, {
+    fetchImpl,
+    company: { name: 'Platsbanken — Data', provider: 'platsbanken', platsbanken: { keywords: ['data engineer'] } },
+    delayMs: 0,
+  });
+  assert.equal(jobs.length, 2);
+  assert.equal(jobs[0].closesAt, '2026-11-11');
+  assert.equal(jobs[1].closesAt, '2026-11-11');
+});
+
 test('platsbanken: fetchPlatsbanken — no entry keywords falls back to opts.profileKeywords', async () => {
   const fetchImpl = makeFetch({ 'ml engineer': [hitPage(0, 1)] });
   const jobs = await fetchPlatsbanken(SEARCH_URL, {
@@ -235,6 +289,38 @@ test('platsbanken: fetchPlatsbanken — one keyword failing page 1 keeps the oth
     retries: 0,
   });
   assert.equal(jobs.length, 2, 'the surviving keyword still reports');
+  // The failed keyword's share of the board was never read, so the board is
+  // partial, not complete (#6820).
+  assert.deepEqual(jobs.truncated, { reason: 'fetch-error', fetched: 2 });
+});
+
+// The first cause seen still wins: a cap hit by the first keyword is not
+// overwritten by a later keyword's failure.
+test('platsbanken: fetchPlatsbanken — the first truncation cause seen wins over a later keyword failure', async () => {
+  const fetchImpl = makeFetch({
+    capped: [hitPage(0)],
+    bad: [ { error: Object.assign(new Error('network error'), { status: 500 }) } ],
+  });
+  const jobs = await fetchPlatsbanken(SEARCH_URL, {
+    fetchImpl,
+    company: { platsbanken: { keywords: ['capped', 'bad'] }, max_pages: 1 },
+    delayMs: 0,
+    retries: 0,
+  });
+  assert.deepEqual(jobs.truncated, { reason: 'page-cap', fetched: PAGE_SIZE });
+});
+
+test('platsbanken: fetchPlatsbanken — a probe whose keywords all answer is not marked truncated', async () => {
+  const fetchImpl = makeFetch({
+    a: [hitPage(0, 1)],
+    b: [hitPage(0, 1)],
+  });
+  const jobs = await fetchPlatsbanken(SEARCH_URL, {
+    fetchImpl,
+    company: { platsbanken: { keywords: ['a', 'b'] } },
+    delayMs: 0,
+  });
+  assert.equal(jobs.truncated, undefined);
 });
 
 test('platsbanken: fetchPlatsbanken — every keyword failing page 1 throws (never a quiet empty board)', async () => {
@@ -253,7 +339,7 @@ test('platsbanken: fetchPlatsbanken — every keyword failing page 1 throws (nev
   );
 });
 
-test('platsbanken: fetchPlatsbanken — a later-page failure keeps the collected jobs', async () => {
+test('platsbanken: fetchPlatsbanken — a later-page failure keeps the collected jobs and marks the board partial', async () => {
   const calls = [];
   const fetchImpl = makeFetch({ 'backend developer': [hitPage(0), { error: Object.assign(new Error('HTTP 500'), { status: 500 }) }] }, calls);
   const jobs = await fetchPlatsbanken(SEARCH_URL, {
@@ -264,10 +350,13 @@ test('platsbanken: fetchPlatsbanken — a later-page failure keeps the collected
   });
   assert.equal(calls.length, 2);
   assert.equal(jobs.length, PAGE_SIZE, 'page-1 jobs kept');
-  assert.equal(jobs.platsbankenTruncated, undefined, 'an error stop is not a cap truncation');
+  // Upstream #6804 — a walk that stopped on a failed later page is a partly
+  // read board: the canonical `truncated` marker says so (the warn alone
+  // logged the board as complete).
+  assert.deepEqual(jobs.truncated, { reason: 'fetch-error', fetched: PAGE_SIZE });
 });
 
-test('platsbanken: fetchPlatsbanken — a later-page envelope throw keeps the collected jobs', async () => {
+test('platsbanken: fetchPlatsbanken — a later-page envelope throw keeps the collected jobs and marks the board partial', async () => {
   const fetchImpl = makeFetch({ 'backend developer': [hitPage(0), { total: 5 }] });
   const jobs = await fetchPlatsbanken(SEARCH_URL, {
     fetchImpl,
@@ -276,7 +365,7 @@ test('platsbanken: fetchPlatsbanken — a later-page envelope throw keeps the co
     retries: 0,
   });
   assert.equal(jobs.length, PAGE_SIZE, 'page-1 jobs kept');
-  assert.equal(jobs.platsbankenTruncated, undefined, 'a shape stop is not a cap truncation');
+  assert.deepEqual(jobs.truncated, { reason: 'fetch-error', fetched: PAGE_SIZE }, 'a shape stop on a later page is still a short read');
 });
 
 test('platsbanken: fetchPlatsbanken — a short RAW page ends the keyword walk', async () => {
@@ -285,10 +374,10 @@ test('platsbanken: fetchPlatsbanken — a short RAW page ends the keyword walk',
   const jobs = await fetchPlatsbanken(SEARCH_URL, { fetchImpl, company: KW, delayMs: 0 });
   assert.equal(calls.length, 1);
   assert.equal(jobs.length, 12);
-  assert.equal(jobs.platsbankenTruncated, undefined);
+  assert.equal(jobs.truncated, undefined, 'a walk that reached the keyword\'s own end is complete');
 });
 
-test('platsbanken: fetchPlatsbanken — a full page at max_pages tags the array platsbankenTruncated', async () => {
+test('platsbanken: fetchPlatsbanken — a full page at max_pages marks the board truncated (page-cap)', async () => {
   const fetchImpl = makeFetch({ 'backend developer': [hitPage(0), hitPage(PAGE_SIZE)] });
   const jobs = await fetchPlatsbanken(SEARCH_URL, {
     fetchImpl,
@@ -296,7 +385,7 @@ test('platsbanken: fetchPlatsbanken — a full page at max_pages tags the array 
     delayMs: 0,
   });
   assert.equal(jobs.length, PAGE_SIZE * 2);
-  assert.equal(jobs.platsbankenTruncated, true, 'the cap stopped the walk — the board is partial');
+  assert.deepEqual(jobs.truncated, { reason: 'page-cap', fetched: PAGE_SIZE * 2 }, 'the cap stopped the walk — the board is partial');
 });
 
 test('platsbanken: fetchPlatsbanken — max_pages above 21 is clamped to the source ceiling (21 calls)', async () => {
@@ -310,7 +399,23 @@ test('platsbanken: fetchPlatsbanken — max_pages above 21 is clamped to the sou
   });
   assert.equal(calls.length, MAX_PAGES_CAP, 'the 2000-offset ceiling, not the configured 99, is the cap');
   assert.equal(jobs.length, PAGE_SIZE * MAX_PAGES_CAP);
-  assert.equal(jobs.platsbankenTruncated, true);
+  assert.deepEqual(jobs.truncated, { reason: 'source-cap', fetched: PAGE_SIZE * MAX_PAGES_CAP }, "the source's own ceiling is a distinct cause");
+});
+
+test('platsbanken: fetchPlatsbanken — the first truncation cause seen wins', async () => {
+  // Keyword 1 caps on max_pages (page-cap); keyword 2 then loses a later page
+  // (fetch-error). The marker keeps the first cause.
+  const fetchImpl = makeFetch({
+    'backend developer': [hitPage(0), hitPage(PAGE_SIZE)],
+    'systemutvecklare': [hitPage(0), { error: Object.assign(new Error('HTTP 500'), { status: 500 }) }],
+  });
+  const jobs = await fetchPlatsbanken(SEARCH_URL, {
+    fetchImpl,
+    company: { platsbanken: { keywords: ['backend developer', 'systemutvecklare'] }, max_pages: 2 },
+    delayMs: 0,
+    retries: 0,
+  });
+  assert.deepEqual(jobs.truncated, { reason: 'page-cap', fetched: PAGE_SIZE * 2 });
 });
 
 test('platsbanken: fetchPlatsbanken — an aborted scan mid-walk throws, never returns partials silently', async () => {

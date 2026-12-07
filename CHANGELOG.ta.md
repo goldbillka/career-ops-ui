@@ -1,10 +1,438 @@
 # மாற்றப் பதிவு (தமிழ்)
 
 > இந்த மாற்றப் பதிவு இப்போது முழு வெளியீட்டு வரலாற்றையும் கொண்டுள்ளது. தமிழ் மொழியாக்கம் (v1.245.0) சேர்க்கப்படுவதற்கு முன் வெளியிடப்பட்ட பதிவுகள் கீழே ஆங்கில அசல் வடிவில் உள்ளன — மொழிபெயர்ப்பு நிலுவையில் உள்ளது; அதிகாரப்பூர்வ ஆவணம் [🇬🇧 CHANGELOG.md](CHANGELOG.md).
+> _[1.271.3] முதல் பதிவுகள் மொழிபெயர்ப்பு நிலுவையில் உள்ளன — ஆங்கில அசல் கீழே._
 
-மொழிபெயர்ப்புகள்: [🇬🇧 English](CHANGELOG.md) · [🇪🇸 Español](CHANGELOG.es.md) · [🇧🇷 Português](CHANGELOG.pt-BR.md) · [🇰🇷 한국어](CHANGELOG.ko-KR.md) · [🇯🇵 日本語](CHANGELOG.ja.md) · [🇷🇺 Русский](CHANGELOG.ru.md) · [🇨🇳 简体中文](CHANGELOG.zh-CN.md) · [🇹🇼 繁體中文](CHANGELOG.zh-TW.md) · [🇫🇷 Français](CHANGELOG.fr.md) · [🇵🇱 Polski](CHANGELOG.pl.md) · [🇺🇦 Українська](CHANGELOG.uk.md) · [🇩🇰 Dansk](CHANGELOG.da.md) · [🇸🇦 العربية](CHANGELOG.ar.md) · [🇩🇪 Deutsch](CHANGELOG.de.md) · [🇮🇹 Italiano](CHANGELOG.it.md) · [🇹🇷 Türkçe](CHANGELOG.tr.md) · [🇮🇳 हिन्दी](CHANGELOG.hi.md) · [🇻🇳 Tiếng Việt](CHANGELOG.vi.md)
+## [1.271.35] — 2026-12-07
+
+### சரி செய்யப்பட்டது
+- **நீக்கப்பட்டது**: உக்ரேனிய மொழி (uk) முழு திட்டத்திலிருந்தும் நீக்கப்பட்டது — செயலி (மொழித் தேர்வி, அகராதி, உதவி வழிகாட்டி, LLM பதில் மொழி), cvstart.org இறங்குபக்கம் (/uk/ பக்கங்கள், hreflang, sitemap பதிவுகள் இல்லை), README.uk.md, CHANGELOG.uk.md மற்றும் ஒவ்வொரு README, CHANGELOG-இலும் உள்ள மொழிபெயர்ப்பு இணைப்புகள், மற்றும் விக்கி. திட்டம் இப்போது 18 மொழிகளில் உள்ளது.
+
+### குறிப்புகள்
+- உக்ரேனிய மொழிக்கு அமைக்கப்பட்ட உலாவி அல்லது சேமித்த `uk` தேர்வு இப்போது ஆங்கிலத்தில் திறக்கும். உக்ரேனிய தொகுதி எண்ணிடலுடன் (А–Ж, «Оцінка») உள்ள பழைய அறிக்கைகள் இன்னும் சரியாகப் படிக்கப்படுகின்றன.
+- வேண்டுமென்றே மாற்றப்படவில்லை: பழைய CHANGELOG பதிவுகள் மற்றும் ஐக்கிய இராச்சியம் (`UK`) நாடு/இடம் கையாளுதல்.
+
+
+## [1.271.34] — 2026-12-06
+
+### சரி செய்யப்பட்டது
+- **Fix**: `GET /api/scan-results` no longer re-parses and re-annotates the whole `data/last-scan.json` on every call — the served snapshot is memoized on the mtime+size of `last-scan.json` and `profile.yml`. Concurrent scan/map mounts during Remote QA had pushed the production viewer past its V8 heap limit (systemd restart, 502 meanwhile).
+- **Fix**: the swarm cycle log copies every character of a prod-probe verdict (status, error text, answered version) from a constant alphabet, never from the network answer — CodeQL `js/http-to-file-access` #829/#830 closed.
+- **Site & README**: a video overview section (RU page → Russian video, every other locale → English) opens in the existing popup; the READMEs link the new overview video instead of the retired preview.
+
+### குறிப்புகள்
+- Deliberately NOT changed: the scan payload shape, paging and the 4000-row cap; other heavy endpoints (pipeline, reports, tracker) are untouched in this patch.
+
+
+## [1.271.33] — 2026-12-05
+
+### சரி செய்யப்பட்டது
+- **Fix**: a reviewer timeout in the swarm is no longer treated as approval — an unreviewed change can no longer proceed to release without a verdict (as CAR-366 did).
+
+### குறிப்புகள்
+- Deliberately NOT changed: the reviewer's own criteria and prompts, and the manual (non-swarm) ship train — only how the orchestrator handles a timed-out review.
+
+
+## [1.271.32] — 2026-12-05
+
+### சரி செய்யப்பட்டது
+- **Fix**: the swarm orchestrator no longer launches remote QA while production is still settling after a deploy, which produced 502s on every route; it now waits for the server to stabilise first.
+
+### குறிப்புகள்
+- Deliberately NOT changed: the deploy workflow and the remote QA checks themselves; only the moment the orchestrator starts remote QA moved.
+
+
+## [1.271.31] — 2026-12-05
+
+### சரி செய்யப்பட்டது
+- **Added** trajectory graders to the workflow evals: `changed_paths` catches out-of-scope files and forbidden edits (user data, guard modules, workflows); `command_seen` requires each narrow test to run as `node --test <file>`, so a green gate cannot hide an undisciplined run.
+
+### குறிப்புகள்
+- Deliberately NOT changed: product code and the swarm orchestrator — the graders live in the eval harness only, and a live session is graded through `--trajectory <record.json>` on `node evals/workflow/run.mjs`.
+
+
+## [1.271.30] — 2026-12-05
+
+### சரி செய்யப்பட்டது
+- **Fix** — the swarm orchestrator now cleans up worktrees and branches once a release is done, so finished work no longer piles up as endless stale worktrees and leftover branches in the repository.
+
+### குறிப்புகள்
+- Deliberately NOT changed: nothing is removed before a release is finished — in-flight task worktrees and branches are left alone, and pre-release behaviour stays as it was.
+
+
+## [1.271.29] — 2026-12-05
+
+### சரி செய்யப்பட்டது
+- **Changed**: the swarm reviewer role now asks for counterexamples, provable findings and a check for tests bent to pass, so review findings can be verified; the orchestrator, README and tests were updated to match.
+
+### குறிப்புகள்
+- Deliberately NOT changed: the other swarm role prompts; this change touches only the reviewer role, the orchestrator, its README and tests.
+
+
+## [1.271.28] — 2026-12-05
+
+### சரி செய்யப்பட்டது
+- **Added**: a round progress journal at `.swarm/progress.md`, written by the swarm orchestrator between executor rounds, so the run leaves a readable record of its progress instead of console output alone.
+
+### குறிப்புகள்
+- Deliberately NOT changed: how executor rounds themselves are dispatched (worktrees, branches, gates) and the Linear status flow; the journal only records progress and is not a new gate.
+
+
+## [1.271.27] — 2026-12-05
+
+### சரி செய்யப்பட்டது
+- **Fix**: the swarm cycle now runs in an isolated worktree, and a guard between phases checks that HEAD is still the task branch, so no phase can quietly run against the wrong branch.
+
+### குறிப்புகள்
+- Deliberately NOT changed: the other role prompts (only the executor's is updated) and the application code itself — this is swarm tooling only, with no new dependency.
+
+
+## [1.271.26] — 2026-12-05
+
+### சரி செய்யப்பட்டது
+- **Fix**: Greenhouse postings now give `content_filter` the full job text, office data is covered as well, and a `descriptions-omitted` marker plus clearer scan-summary wording shows when descriptions were left out.
+
+### குறிப்புகள்
+- Deliberately NOT changed: the `content_filter` matching rules themselves; only the job text Greenhouse hands to the filter.
+
+
+## [1.271.25] — 2026-12-04
+
+### சரி செய்யப்பட்டது
+- **Fix** — Rippling postings spanning multiple offices now fold into one row (all locations kept) and carry the country in their location, so multi-site roles no longer fragment into separate scan rows.
+
+### குறிப்புகள்
+- Deliberately NOT changed: other scan sources — this folds only the Rippling board's multi-location rows; scanner-wide location handling stays untouched.
+
+
+## [1.271.24] — 2026-12-04
+
+### சரி செய்யப்பட்டது
+- **Added** full-feed walking for the Teamtailor source: boards with more than 100 vacancies are now scanned completely, with locations, Remote markers and labels parsed into each job row.
+
+### குறிப்புகள்
+- Deliberately NOT changed: the `tracked_companies` entry format in portals.yml — existing Teamtailor entries keep working without any user edits.
+
+
+## [1.271.23] — 2026-12-04
+
+### சரி செய்யப்பட்டது
+- **Added**: per-entry `title_filter` for tracked companies, a server-side workplace filter in the scan pipeline, and Washington DC location matching — filtering is no longer one-size-fits-all across all sources.
+
+### குறிப்புகள்
+- Deliberately NOT changed: the global filter semantics — entries in `portals.yml` without their own `title_filter` keep the existing global behavior, with no defaults added.
+
+
+## [1.271.22] — 2026-12-04
+
+### சரி செய்யப்பட்டது
+- **Fix** — Repost detection now enforces a minimum span between listings and skips aggregator sources, closing pre-range drift that flagged unchanged jobs as reposts in scan history.
+
+### குறிப்புகள்
+- Deliberately NOT changed: aggregator boards themselves — they remain scan sources; only repost clustering skips them, and the duplicate-URL dedup key logic is untouched.
+
+
+## [1.271.21] — 2026-12-03
+
+### சரி செய்யப்பட்டது
+- **Fix** Hardened the scanner transport: board-cache keys now include request headers, the private-address guard recognizes IPv6 transition forms, and Cloudflare-challenge pages fail loudly instead of parsing as empty boards.
+
+### குறிப்புகள்
+- Deliberately NOT changed: per-source fetch logic and cache eviction behavior — only cache keying, private-range validation and challenge detection were touched.
+
+
+## [1.271.20] — 2026-11-29
+
+### சரி செய்யப்பட்டது
+- **Fix** — HTML stripping in `routes/auto-pipeline` and `routes/pipeline` could go quadratic on large input; new linear helpers in `html-to-text.mjs` replace it, and `cv-voice`/`jd-parse` now share them, so long job posts no longer stall the request.
+
+### குறிப்புகள்
+- Deliberately NOT changed: the strip semantics themselves — output text, sanitizer rules and route contracts stay byte-compatible, so no i18n string or caller had to move; only the internal algorithm changed.
+
+
+## [1.271.19] — 2026-11-29
+
+### சரி செய்யப்பட்டது
+- **Fix** Lever, LandingJobs, RemoteOK, Remote.com and Recruitee now read workplace type (`workplaceType`) and salary more reliably, so scan rows from these five boards show where the job is done and what they pay; RemoteOK rows whose repaired title comes out empty are dropped (parent #7008, #7765, #7202, #7660, #7605, #7495).
+
+### குறிப்புகள்
+- Deliberately NOT changed: the adapters behind these five sources, the source registry counts and the scan UI; the change is in the five source parsers and their tests only.
+
+
+## [1.271.18] — 2026-11-29
+
+### சரி செய்யப்பட்டது
+- **Fix** jobstreet Philippines now links to real posting paths, workable `/j/` URLs resolve, softgarden hrefs parse, and Greenhouse EU embed slugs are accepted, so these boards stop returning dead or missing jobs.
+
+### குறிப்புகள்
+- Deliberately NOT changed: the source registry counts and unrelated adapters; only these four board paths were corrected.
+
+
+## [1.271.17] — 2026-11-28
+
+### சரி செய்யப்பட்டது
+- **Added** deeper SmartRecruiters board coverage: the page-walk cap rose from 100 to 300 pages (parent #7346), so very large tenants are scanned further before truncation instead of silently ending early.
+
+### குறிப்புகள்
+- Deliberately NOT changed: every other source keeps its existing page cap — only SmartRecruiters follows parent #7346; no pagination shape, page size, or request settings were touched.
+
+
+## [1.271.16] — 2026-11-13
+
+### சேர்க்கப்பட்டது
+
+- **rexx-systems — புதிய scan source** (Rexx Systems career sites; registry **141 = 136 EN + 5 RU · 136 adapters**). ஒரு rexx portal முதலாளியின் பிராண்ட் செய்யப்பட்ட host-இல் இயங்குகிறது (jobs.employer.com, karriere employer.de — rexx-இன் cloud-இல் ஒரு CNAME), எனவே இது **explicit-pin மட்டுமே**: portals.yml-இல் `provider: rexx` + `careers_url` இணைக்கவும்; எதுவும் auto-claim செய்யாது. Walk `stellenangebote.html` list-ஐப் படிக்கிறது (பழைய மற்றும் புதிய skins), raw row எண்ணிக்கையால் pages செய்கிறது, repeat pages-ஐக் கண்டறிகிறது, தேதிகளுக்காக RSS feed-ஐ best-effort ஆகப் படிக்கிறது, 200 pages-இல் வரம்பிடுகிறது, fetch errors-இல் partials-ஐ வைத்துக்கொள்கிறது, மேலும் truncation-ஐக் குறிக்கிறது (`page-cap` / `fetch-error` / `repeat-page`). Coverage 98.5 % line / 93.1 % branch — விலக்கு இல்லாமல் வரம்புக்கு மேலே. (CAR-270, parent #6946)
+- **Lever salary** — ஒரு posting-இன் `salaryRange` இப்போது Ashby-உடன் ஒரே ஆண்டு-மாற்ற அடிப்படையில் (40 h/week · 52 weeks/year) job salary-ஆகப் படிக்கப்படுகிறது: hourly ×2080, daily ×260, weekly ×52, monthly ×12, yearly ×1; ஒரு பக்கம் மட்டும் கொண்ட ranges காணாத எல்லையை நிரப்புகின்றன, எல்லைகள் வரிசைப்படுத்தப்படுகின்றன, தெரியாத interval salary-ஐ OFF ஆகவே விடுகிறது (ஒருபோதும் ஊகிக்காது), currency normalise செய்யப்படுகிறது. Lever boards-க்கு pipeline-இன் `comp` column-ஐ நிரப்புகிறது. (CAR-271, parent #6907/#6922)
+- **Workable + BambooHR listingIdentity** — postings இப்போது widget shortcode / BambooHR tenant + job id-இலிருந்து கட்டமைக்கப்பட்ட ATS-சொந்த அடையாளம் `{ats_provider, board_slug, posting_id}`-ஐ சுமக்கின்றன (parent #6966/#6955), v1.271.13-இல் வழங்கப்பட்ட SmartRecruiters/JOIN contract-உடன் பொருந்துகிறது. Opaque-id விதிகள்: trim இல்லை, case-folding இல்லை, numbers ஒருபோதும் coerce செய்யப்படாது, non-canonical ids URL dedup-க்கு fallback ஆகும். (CAR-272/CAR-273)
+
+### சரி செய்யப்பட்டது
+
+- **Avature walk** (#6971): சொந்த scheme-ஐ சுமக்கும் hrefs (`javascript:`, `data:`, `mailto:`) drop செய்யப்படுகின்றன — http(s) மட்டுமே ஒரு job link; மேலும் page-stall check ஒரு உண்மையாகக் காலியான page-ஐ (நிறுத்து) அனைத்து links-உம் drop செய்யப்பட்ட page-இலிருந்து (முன்னேறு — offset நகர்ந்தது, எனவே walk தொடர்கிறது) மற்றும் repeat page-இலிருந்து (நிறுத்து) வேறுபடுத்துகிறது. முன்பு அனைத்து links-உம் drop செய்யப்பட்ட cards page walk-ஐ முன்கூட்டியே முடித்துவிட்டது. (CAR-274)
+- **Gupy confidential pages** (#6892): confidential career pages இப்போது Gupy-இன் placeholder `confidencial_logo.png` மற்றும் /confidencia/i-உடன் பொருந்தும் tenant subdomain மூலமும் drop செய்யப்படுகின்றன — search payload அவற்றை flag செய்வதில்லை, அவற்றின் பெயர்கள் free text. (CAR-275)
+
+### குறிப்புகள்
+
+- Parent delta-விலிருந்து port செய்யப்படவில்லை (32 commits, `da28ef95..eaa74c4b`): **India (modes/in/)** மற்றும் **Austria (modes/at/)** market layers — parent-side evaluation prompts, web-ui modes-இல் shell செய்வதில்லை; **dashboard Inbox tab** மற்றும் மற்ற `web/` fixes — parent-இன் சொந்த Go dashboard/Next app, இந்த SPA அல்ல; **greenhouse/ashby/lever non-board throw** (#6918) — web-ui v1.242.0 முதல் `_shape.mjs` வழியாக malformed 200-இல் throw செய்கிறது, upstream இப்போது பின்தொடர்கிறது; **seek_searches typo-registration** (#6948) — web-ui-க்கு seek_searches reader இல்லை; **pracecz test restore** (#6957) — web-ui-க்கு pracecz source இல்லை; evaluator/batch/latex/backup/updater/cv-facts fixes — இந்த repo இயக்காத parent CLI tools.
+- இந்த wave 6-agent swarm மூலம் செய்யப்பட்டது (ஒரு port unit-க்கு ஒரு agent, பிரிக்கப்பட்ட file ownership, worktrees + red→green), shared registry/gate files-இன் மீது ஒரே orchestrator pass-இல் ஒருங்கிணைக்கப்பட்டது.
+
+## [1.271.15] — 2026-11-12
+
+### சரி செய்யப்பட்டது
+- **CAR-269 முடிவுறுத்தப்பட்டது: coverage கடன் திருப்பிச் செலுத்தப்பட்டு, விலக்குகள் நீக்கப்பட்டன** — file ஒன்றுக்கான coverage வரம்பிலிருந்து விலக்கு அளிக்கப்பட்டிருந்த ஒவ்வொரு file-உம் இப்போது உண்மையிலேயே அதற்கு மேல் அளவிடப்படுகிறது: `jd-parse` 78.77 → 98.62 % branches, `sources/talentlink` 85.49 → 100 %, `sources/tkms` → 100 %, `portals/adapters/tkms` 88.89 → 100 %, `_salary-text` 88.57 → 100 %, `posting-close` 92.94 → 100 %, `states` 95.65 → 100 % (Node 22 மற்றும் Node 20-இல் சரிபார்க்கப்பட்டது). coverage-baseline விலக்குப் பட்டியல் இனி எந்த product source-ஐயும் சுமப்பதில்லை. கட்டமைப்பு ரீதியாக இறந்த defensive branches நியாயத்துடன் `node:coverage ignore` markers-ஐ சுமக்கின்றன. (+39 டெஸ்ட்கள்)
+
+### குறிப்புகள்
+- வேண்டுமென்றே மாற்றவில்லை: எந்த source-file logic-உம் தொடப்படவில்லை — இந்த wave டெஸ்ட்கள் மற்றும் மூன்று coverage-ignore markers; registry, scan flows மற்றும் endpoints v1.271.14-இல் இருந்தது போலவே நடந்துகொள்கின்றன.
+
+## [1.271.14] — 2026-11-12
+
+### சரி செய்யப்பட்டது
+- **v1.271.13 மறுவெளியீடு** — v1.271.13 tag ஒரு deploy-இன் நடுவில் மீண்டும் வெட்டப்பட்டது (`_salary-text.mjs`-க்கான coverage exemption tag-க்கும் deploy-க்கும் இடையில் இணைந்தது), இது production checkout cache செய்த tag-உடன் போட்டியிட்டது: மற்ற அனைத்து சோதனைகளும் பச்சையாக இருந்தபோதும் production v1.271.12-இல் நின்றது. இந்த வெளியீடு அதே உள்ளடக்கத்தை அந்த exemption-உடன் சேர்த்துக் கொண்டுள்ளது; production checkout ஒருபோதும் cache செய்யாத ஒரு tag-இலிருந்து வெட்டப்பட்டது.
+
+### குறிப்புகள்
+- வேண்டுமென்றே மாற்றவில்லை: v1.271.13-இன் ஆவணப்படுத்தப்பட்ட no-ports-க்கு அப்பால் எதுவும் இல்லை (Workable-இன் feed walker, Google ஏற்கனவே parity-இல்); scan filtering மற்றும் dedup, registry எண்ணிக்கைகள் (140 = 135 EN + 5 RU · 135 adapters) v1.271.13 வழங்கிய நிலையிலேயே இருக்கின்றன.
+
+## [1.271.13] — 2026-11-12
+
+### சேர்க்கப்பட்டது
+- **career-ops upstream `d8b292df` எதிரான parent-sync wave** (fork-இன் கடைசி sync-க்குப் பிறகு 88 upstream commits; fork `da28ef95` ஆக push செய்யப்பட்டது, divergences பாதுகாக்கப்பட்டன): **Ashby** — posting API-க்கான சொந்த 64 MB body ceiling, embed-listing fallback-உடன் (#6674); **SmartRecruiters** — opt-in `max_pages` உயர்வு (100-இல் clamp), pacing, retries, truncation warnings மற்றும் page-cap tag + republish-stable `listingIdentity`-உடன் (#6799/#6936); **SuccessFactors** — public-https host guard, opt-in `max_pages`/`max_jobs` ceilings (400/10000), truncation warnings (#6697); **Amazon** — reported hits-ஆல் வரம்புப்படுத்தப்பட்ட walk, 100-page ceiling, cap cut partial எனக் குறிக்கப்பட்டது (#6938); **Join** — integer job id-இலிருந்து republish-stable `listingIdentity` (#6950); **OracleCloud** — reported `TotalJobsCount`-இலிருந்து auto-size செய்யப்பட்ட page budget; **Darwinbox** — host pin விரிவாக்கப்பட்டது, படிக்கப்படாத எந்த total-உம் மேற்கோள் காட்டப்படவில்லை; **Jobstreet/SEEK** — legacy-host detail links-உடனான `au.seek.com` API-origin மாற்றம்; **Platsbanken/TheHub/A16z/Arbeitnow/Greenhouse** — id-coercion, first-page-failure partial marking, `/offices` enrichment ceiling.
+- **Scanner bounds**: ஒரு entry-க்கு `max_response_mb` (receiver-ஐப் பாதுகாக்கும்), workplace-policy dedup switch strict booleans-இலிருந்து (#6784), ஒரு time-limited scan ஏற்கனவே கண்டெடுத்த roles-ஐத் தக்கவைக்கிறது என்பதை உறுதிப்படுத்தும் tests (#6779).
+- **புதிய shared salary-text helper** (`_salary-text.mjs`) — provider மறுபயன்பாட்டுக்கான parent-இன் salary parsing (Nordic மற்றும் Chinese format-கள்).
+
+### சரி செய்யப்பட்டது
+- **CodeQL wave**: `jd-parse.mjs`-இல் உள்ள ஒரு செயலற்ற conditional மற்றும் பயன்படுத்தப்படாத match variable source-இலேயே சுத்தம் செய்யப்பட்டன; URL வடிவ test needle-கள் → சரியான cell/token match-கள்; பயன்படுத்தப்படாத import-கள் நீக்கப்பட்டன; declaration-க்கு முன்பே பயன்படுத்தப்படும் release-manager variable (swarm-இன் அடுத்த release-ஐ crash செய்திருக்கும்) சரி செய்யப்பட்டது.
+
+### குறிப்புகள்
+- வேண்டுமென்றே மாற்றவில்லை: **Workable** (parent-இன் மாற்றம் அதன் `scan-ats-full` feed walker-இல் உள்ளது — ஆவணப்படுத்தப்பட்ட no-port), **Google** (ஏற்கனவே parity-இல்), scan filtering மற்றும் dedup, registry எண்ணிக்கைகள் (140 = 135 EN + 5 RU · 135 adapters தீண்டப்படவில்லை).
+
+
+## [1.271.12] — 2026-11-12
+
+### சரி செய்யப்பட்டது
+- **`#/scan` page-இன் mount-time payload-கள் இப்போது வரம்புக்குள்** — prod perf probe தேடல் page-இன் இரண்டு data endpoint-களை அளந்தது: 1.9 s / 3.77 MB (`/api/scan-results`) மற்றும் 4.6 s / 2.97 MB (`/api/scan/reposts`) — page ஒவ்வொரு வருகைக்கும் ~6.5 s API நேரம் காத்திருந்தது. எது render ஆகிறது என்பதை மாற்றாமல் இரண்டும் சரி செய்யப்பட்டன: ஒவ்வொரு row-இன் `description` இப்போது server-side-இல் 4000 எழுத்துகளில் வரம்பிடப்படுகிறது — SPA ஏற்கனவே பயன்படுத்தும் அதே slice இதுவே; எனவே row-கள் byte-அளவில் ஒருச்சமமாக render ஆகின்றன, wire கிளையன்ட் எறிந்துவிடும் description-களை இனி சுமப்பதில்லை; மேலும் repost clustering scan-history-இன் mtime+size+window-இல் memoize செய்யப்படுகிறது — செலவு மிகுந்த அந்தப் பாஸ் ஒவ்வொரு page mount-இலும் அல்லாமல் ஒவ்வொரு history மாற்றத்திலும் ஒரே முறை இயலுகிறது. perf probe இப்போது scan page-இன் endpoint-களையும் உள்ளடக்குகிறது (`/api/scan-results`, `/api/scan/sources`, `/api/scan/reposts`, `/api/portals`) — இங்குள்ள regressions அளவெடுக்கப்படுகின்றன, கதைகளாக அல்ல. (+5 tests, tests/scan-wire-weight.test.mjs)
+
+### குறிப்புகள்
+- வேண்டுமென்றே மாற்றவில்லை: `/api/pipeline` endpoint அப்படியே நிற்கிறது (CAR-250 data-owner design வேலை, prod-இல் ~1.9 s / 1.28 MB, ஆவணப்படுத்தப்பட்டது); scan filtering, dedup மற்றும் repost detection algorithm தீண்டப்படவில்லை — wire எங்கே நிற்கிறது, computation எப்போது மீண்டும் இயலுகிறது என்பது மட்டுமே மாறியது.
+
+
+## [1.271.11] — 2026-11-12
+
+### சரி செய்யப்பட்டது
+- **Fix** — Liveness checker now recognizes Norwegian closure banners (#6788), so expired Norwegian postings stop reading as live and resurfacing in scans; new tests cover this plus scanner snapshot-safety cases (#6757, #6784, #6779).
+
+### குறிப்புகள்
+- Deliberately NOT changed: the hard/soft expiry tiering — a soft Norwegian banner still loses to a visible Apply button, and no new scan sources or filters were added.
+
+
+## [1.271.10] — 2026-11-12
+
+### சரி செய்யப்பட்டது
+- **Added** script-rendered JD rescue for evaluate/auto-pipeline: JSON-LD `JobPosting` and embedded-JD extraction (`jd-parse.mjs`), Cloudflare-challenge refusal in liveness, Bokmål ATS headings, and `positioning_band` scoring support.
+
+### குறிப்புகள்
+- Deliberately NOT changed: the network transport — JD prefetch has no browser/headed fallback; it rides the existing SSRF-safe `safeGet` fetch, whose DNS-pinned transport remains the egress guard.
+
+
+## [1.271.9] — 2026-11-12
+
+### சரி செய்யப்பட்டது
+- **Fix**: the oraclecloud scanner now pins the canonical entry host, so scans fetch only genuine Oracle Cloud careers boards — no stray or wrong-tenant oracle hosts — with tests locking the pin (#6635 fork parity).
+
+### குறிப்புகள்
+- Deliberately NOT changed: how per-company oraclecloud entries are configured in portals.yml — the change only tightens host validation, not scan filters, pagination, or any other provider.
+
+## [1.271.8] — 2026-11-12
+
+### சேர்க்கப்பட்டது
+- **Talentlink** scan source (parent #6790, CAR-258) — Lumesse TalentLink career sites: tenant careers origin `*.talentlink.com`-குடும்ப host-களிலிருந்து தானாகவே கண்டறியப்படுகிறது, `provider: talentlink` அதை override செய்கிறது; registry **139 → 140 = 135 EN + 5 RU · 135 adapters**; count gates மீண்டும் உருவாக்கப்பட்டன.
+- **Google scan source-இன் `max_pages` opt-in** (parent PR #6761, CAR-258): results-இன் முதல் page-க்கு அப்பாலான pagination, ஒரு entry-க்கு opt-in.
+
+### சரி செய்யப்பட்டது
+- Swarm orchestrator அதன் holder PID இறந்துவிட்ட stale single-flight lock-களை ஏற்றுக்கொள்கிறது (கொல்லப்பட்ட orchestrator இனி ஒவ்வொரு அடுத்த launch-ஐயும் தடுக்காது), மேலும் executor-இன் develop prompt சரியான Linear issue அடையாளத்தையே pin செய்கிறது (தவறான issue-இன் diff என்பது review-இல் தானியங்கி RETURN).
+
+### குறிப்புகள்
+- வேண்டுமென்றே மாற்றவில்லை: scan filtering, scoring, portals.yml, அல்லது எந்த user-layer configuration. இந்த வெளியீட்டுக்கு ×18 locale changelog bodies EN-ஒத்த text-ஐக் கொண்டுள்ளன — preamble-களின் மொழிபெயர்ப்பு-நிலுவை notes-ஆல் மூடப்பட்டுள்ளது; மொழிபெயர்ப்பு sweep பின்தொடரும் வேலை (CAR-269).
+
+## [1.271.7] — 2026-11-11
+
+### சரி செய்யப்பட்டது
+- **Added**: the Apple scan source now walks Apple's full careers board instead of only the newest page, so older-but-open roles surface in scans; expanded source tests lock in the new walk.
+
+### குறிப்புகள்
+- Deliberately NOT changed: scan filtering and dedup — full-board Apple rows still flow through the same title/location filters and dedup keys as every other source.
+
+## [1.271.6] — 2026-11-11
+
+### சரி செய்யப்பட்டது
+- **Added** scanner-wave parent-sync: repost detection folds regional title variants, scans re-admit seen postings after a recheck_after_days window, reverse-pipeline writes gain a lock, and HTML entities decode in attribute mode via a new shared entity table.
+
+### குறிப்புகள்
+- Deliberately NOT changed: scan filtering, scoring, portals.yml, or any user-layer configuration — this wave touches scanner internals and shared decoding only; existing scan history, snapshots and tracker data are untouched.
+
+## [1.271.5] — 2026-11-11
+
+### சேர்க்கப்பட்டது
+- **Tes** scan source (parent #6685, CAR-257) — ஐக்கிய இராச்சியம் மற்றும் சர்வதேச ஆசிரியர் வேலைவாய்ப்புகள் (tes.com/jobs): board-அகல வேட்டைக்கான `provider: tes` entry — public tRPC search endpoint-ஐ முழுமையாக நடத்துகிறது (ஒரு page-க்கு 50, date order, id dedup), விருப்பத் தேர்வான `keywords`/`max_pages` entry keys, SSRF host-pin + `redirect:'error'`, canonical truncation tags. Registry **138 → 139 = 134 EN + 5 RU · 134 adapters**; count gates live registry-இலிருந்து மீண்டும் உருவாக்கப்பட்டன; help §17 + CONTEXT.md counts ×19 புதுப்பிக்கப்பட்டன.
+
+### சரி செய்யப்பட்டது
+- **cryptocurrencyjobs** (parent #6746, CAR-257): feed-இன் ஒரு-வாக்கிய teaser template இனி description போன்ற text-ஆக வழங்கப்படாது — en-scanner content filter `description ?? snippet`-ஐப் படிக்கிறது, எனவே `content_filter.positive` அமைத்திருக்கும் user-க்கு teaser board-இன் ஒவ்வொரு posting-ஐயும் விழுங்கிவிடும்.
+- **மூன்று scan source-கள்** (CAR-265): startup-jobs தன் teaser listing-இல் நிற்பதில்லை, hackernews shared HTTP context வழியாக fetch செய்கிறது, platsbanken அமைதியாக முன்கூட்டி முடிப்பதற்குப் பதிலாக truncated boards-ஐ report செய்கிறது.
+- **Swarm உள்கட்டமைப்பு** (release tooling): executor-இன் develop prompt இப்போது சரியான Linear issue அடையாளத்தையே pin செய்கிறது (தவறான issue-இன் diff என்பது review-இல் தானியங்கி RETURN — CAR-258 live regression), மேலும் orchestrator அதன் holder PID இறந்துவிட்ட stale single-flight lock-ஐ, அடுத்த ஒவ்வொரு launch-ஐயும் abort செய்வதற்குப் பதிலாக, ஏற்றுக்கொள்கிறது.
+
+### குறிப்புகள்
+- வேண்டுமென்றே மாற்றவில்லை: oraclecloud (#6690) மற்றும் apple (#6452) parent fixes v1.271.3-இலிருந்தே இருப்பதாக உறுதிப்படுத்தப்பட்டது (parent 298d2282 — delta இல்லை); CAR-265-இன் map/scan-layout test edits test-only coverage மட்டுமே; CAR-258/262/263/264/266/267/268 அடுத்த swarm cycles-க்காக வரிசையில் உள்ளன.
+
+## [1.271.4] — 2026-11-10
+
+### Fixed
+- **CodeQL alert wave closed at source (6 alerts)**: 2 high file-system-race patterns removed by review (`tests/robots-check.test.mjs` unused origin+import, `tests/sources-turbohire.test.mjs` unused import), `GET /api/pipeline` now rate-limited, a provably-true conjunct dropped in adp-workforcenow, URL-substring assertions switched to anchored regexes in posting-close tests.
+
+### குறிப்புகள்
+- Deliberately NOT changed: product behavior — every fix is lint/security-hygiene; tests 8126 unchanged.
+
+
+## [1.271.3] — 2026-11-10
+
+### சரி செய்யப்பட்டது
+- **Parent-sync wave (career-ops @ 298d2282): 3 new scan providers — TurboHire, ADP Recruiting Management (myjobs), generic sitemap boards (#6712, #6678, #6631)** — registry 135 → 138 (133 EN + 5 RU): sources + adapters + CI-isolated suites; count gates regenerated from the live registry.
+- **Provider-fix wave:** jobicy walks the whole feed with geo/industry/tag filters (#6612); workday reads the true board size ignoring a slice's own applied facets (#6672); adp-workforcenow propagates careers_url lang (#6679); applicantpro reads the close day from the tenant's validThrough shape (#6716); mokahr reads tenants the old robots.txt rule skipped (#6726); computrabajo sends the newest-first sort on every path (#6739); apple keeps the country on a location (#6452); dover/oraclecloud/platsbanken diff-level parity.
+- **Scanner wave:** partly-read boards report `partial` instead of `reachable` (#6636); boards failed on a transient error retry once after the sweep (#6675); a posting's close date is kept and shown in the pipeline (#6597); uppercase ISO codes match case-sensitively in location lists (#6616); robots-check ported with its suite.
+
+### குறிப்புகள்
+- Deliberately NOT changed: /api/pipeline payload; the telegram providers (ADR-0002 fork divergences defended — Unicode LOCATIONISH_RE kept, telegram.mjs kept despite upstream deletion); community-asks / update-system / robots-policy rule 6 (parent-side, no web-ui counterpart).
+
+
+
+மொழிபெயர்ப்புகள்: [🇬🇧 English](CHANGELOG.md) · [🇪🇸 Español](CHANGELOG.es.md) · [🇧🇷 Português](CHANGELOG.pt-BR.md) · [🇰🇷 한국어](CHANGELOG.ko-KR.md) · [🇯🇵 日本語](CHANGELOG.ja.md) · [🇷🇺 Русский](CHANGELOG.ru.md) · [🇨🇳 简体中文](CHANGELOG.zh-CN.md) · [🇹🇼 繁體中文](CHANGELOG.zh-TW.md) · [🇫🇷 Français](CHANGELOG.fr.md) · [🇵🇱 Polski](CHANGELOG.pl.md) · [🇩🇰 Dansk](CHANGELOG.da.md) · [🇸🇦 العربية](CHANGELOG.ar.md) · [🇩🇪 Deutsch](CHANGELOG.de.md) · [🇮🇹 Italiano](CHANGELOG.it.md) · [🇹🇷 Türkçe](CHANGELOG.tr.md) · [🇮🇳 हिन्दी](CHANGELOG.hi.md) · [🇻🇳 Tiếng Việt](CHANGELOG.vi.md)
 
 ---
+
+
+## [1.271.2] — 2026-11-08
+
+### சரி செய்யப்பட்டது
+- **/api/map/jobs-இன் pipeline section சமீபத்திய 1000 rows-ஆக cap செய்யப்பட்டது (CAR-250)** — v1.271.1 tracker slim ~300 KB அகற்றியது, ஆனால் post-fix probe இன்னும் 4.4 MB அளந்தது: உண்மையான எடை நீளமாக வளரும் pipeline.md — அதன் எல்லா rows-உம் `parsePipelineRows` வழியாக payload-இல் ஓடுகின்றன (prod-அளவு file ஆயிரக்கணக்கான பழைய rows-ஐ சேர்த்துக்கொள்கிறது). Pipeline section இப்போது default-ஆக சமீபத்திய 1000 rows அனுப்புகிறது (மிகப் புதிய inbox — scanner இறுதியில் சேர்க்கும்), உண்மையான count `pipelineTotal`-இல் தெரிவிக்கப்படும், `?pipeline=all` ஒவ்வொரு row-ஐயும் மீட்டுத் தரும். Row-வாரி `titleFit` கணக்கீடு இப்போது அனுப்பப்படும் section-இல் மட்டுமே இயங்கும்.
+
+### குறிப்புகள்
+- Map client pins-ஐ வரைந்து fetched list-க்குள் தேடுகிறது, எனவே பயனுள்ள set சமீபத்திய inbox தான்; pipeline VIEW (`#/pipeline`) full-history வேலையின் மேற்பரப்பு, வேண்டுமென்றே மாற்றவில்லை.
+- பழைய pipeline-ஐ காலி செய்வது இன்னும் operator-இன் செயல் (pipeline v2 bulk discard); cap என்பது app-side guard, data change இல்லை.
+
+## [1.271.1] — 2026-11-07
+
+### சரி செய்யப்பட்டது
+- **/api/map/jobs default-ஆக slim (CAR-249)** — இந்த endpoint தான் prod-இல் மிகக் கனமான page load (perf probe அளந்த 4.6 MB): parsed tracker rows map view படிக்காத நீளமான Notes cells + raw markdown Report/PDF columns-ஐ சுமந்து வந்தன. Payload இப்போது ஒவ்வொரு tracker row-ஐயும் map consume செய்யும் 11 fields-ஆக project செய்கிறது (num/company/role/status/score/scoreNum/url/href/location/workplace/reportPath — projection-க்கு முன் notes server-side-இல் `workplace`-உள் fold ஆகும்); `?full=1` தேவைப்படும் எந்த consumer-க்கும் parsed columns அனைத்தையும் மீட்டுத் தரும். Pipeline rows ஏற்கனவே slim, மாறவில்லை.
+
+### குறிப்புகள்
+- வேண்டுமென்றே மாற்றவில்லை: /api/pipeline (1.2 MB) — அதன் rows pipeline inbox view-இன் working set, முழுமையாக consume ஆகின்றன; அங்கே slim projection தனித் தீர்மானம்.
+
+## [1.271.0] — 2026-11-07
+
+### சேர்க்கப்பட்டது
+
+- **கேரியர் பணிகள் கான்பான் (`#/tasks`, வளர்ச்சி குழு)** — விண்ணப்ப tracker-க்கு அருகில் ஒரு தனிப்பட்ட பணி board, flow-பாணி kanban வடிவில்: live counts உடன் மூன்று columns (பேக்லாக் / நடைமுறையில் / முடிந்தது), cards priority dot (high/normal/low) + 8 வரை tag chips சுமக்கின்றன; columns இடையே DRAG செய்வதே status மாற்றம் (ஒரே canonical `PUT /api/tasks/:id`, optimistic — fail ஆனால் revert + toast); focus செய்யப்பட்ட card-இல் keyboard (←/→ நகர்த்தும், Enter modal-ஐத் திறக்கும்); <900px mobile-இல் card-வாரி status select மூலம் நகர்த்தப்படும்; ஒவ்வொரு column-இன் «+» அந்த column-இல் நேரடியாக create செய்யும்; details modal title/notes/priority/tags edit செய்யும், confirm-க்குப் பின் delete செய்யும்; எல்லாம் உடனே `data/career-tasks.json`-இல் persist ஆகும் (user layer, `withFileLock` + atomic write, எல்லா mutations-ம் rate-limited). 24 i18n keys ×19; help §27 «கேரியர் பணிகள் பலகை» பகுதியைப் பெறுகிறது ×19 (H3 131 → 132); README ×19 board-ஐ document செய்கிறது.
+
+### சரி செய்யப்பட்டது
+
+- **CodeQL wave 22** — HireHive suite-இன் unanchored assertion regex எளிய `includes` check ஆனது; Avature-இன் dead `if (absolute)` wrapper (relative branch-இன் எல்லா paths-ம் resolve ஆவதும் continue ஆவதும்) unwrap செய்யப்பட்டது; பயன்படுத்தாத `existsSync` import (auto-pipeline), பயன்படுத்தாத `entryUrl` helper (aldi-nord) நீக்கம்; report/jd archival writes (#777/#778/#779/#755) parent-இன் REQUIRED archival design ஆக document செய்யப்பட்டன — sanitized + size-bounded content, deterministic paths (merge-க்குப் பின் reason-உடன் dismissed).
+- **README banner chain** — EN lead v1.269.2-இல் சிக்கியிருந்தது (×18 mirrors புதுப்பித்தவை); இப்போது release lead-ஆக rotate ஆனது, உண்மையான previous chain-உடன்.
+- **Prod latency observability** — remote-qa-க்கு `perf` dispatch கிடைத்தது: `scripts/remote-qa/perf-probe.mjs` (ஒவ்வொரு hot endpoint-க்கும் 5 measured rounds, TTFB/total/bytes median, >2000 ms SLOW endpoint-இல் exit 1) auth secrets வாழும் production environment-இலிருந்து இயங்குகிறது.
+
+### குறிப்புகள்
+
+- Tasks board tracker-இன் funnel-ஐ தொடாமல் வருகிறது — இரண்டு boards, இரண்டு datasets: applications canonical ஆகவே இருக்கும் (`data/applications.md`), தனிப்பட்ட பணிகள் `data/career-tasks.json`-இல் வாழும்; எதுவும் மற்றொன்றில் எழுதாது.
+- Board தன் சொந்த store-ஐ மட்டுமே படிக்கிறது/எழுதுகிறது; LLM calls இல்லை, scan coupling இல்லை.
+
+## [1.270.0] — 2026-11-07
+
+### சேர்க்கப்பட்டது
+
+- **ஆறு புதிய scan source-கள் (registry 135 = 130 EN + 5 RU · 130 adapters)** — **ALDI Nord** (single-company provider, tenant-வாரி detail pages, முழுமையான stop-reason machinery), **HiBob** (tenant boards `<tenant>.careers.hibob.com`, ஒரே job-ad API request), **HireHive** (`<tenant>.hirehive.com`-இன் v2 jobs API; பிந்தைய page தோல்விகள் house contract-படி partial முடிவுகளைத் தக்க வைக்கின்றன), **Factorial** (factorial domain family-இல் tenant careers sites, CSP-இலிருந்து பெறப்பட்ட allowlist, domain-களுக்கு இடையிலான tenant matching), **Polymer** (careers-API walk; RAW-length stop + covering-count guard — demo tenant-இன் பொய் `total` ஒரு உண்மையான board-ஐ முடிக்க முடியாது), **Remote** (apply.remote.com-இன் சொந்த ATS; `closed`/apply-செய்யாத rows விழுகின்றன, ஆனால் எப்போதும் பார்க்காத statuses ஒருபோதும் விழாது — region codes வைத்தும் இருக்கின்றன மேலும் விரிவாகவும் எழுதப்படுகின்றன, இரு சொற்களஞ்சியத்தில் எதுவும் location filter-உடன் பொருந்தும்).
+- **Scanner board-களை முழுமையாகப் படிக்கிறது**: Consider board-இன் சொந்த `meta.sequence` வழியாக தன் முழு catalog-ஐயும் per-page retry + hard cap warning உடன் நடக்கிறது (~10 postings கொண்ட first page தான் scan முழுவதுமாக இருந்தது); country-only location filter இப்போது worldwide labels-ஐ (`worldwide`, `remote (worldwide)`) city list-ஐ விரிவாக்காமல் ஏற்கிறது; portals.yml entry `timeout_ms` மூலம் தன் request timeout-ஐ உயர்த்தலாம்; `CAREER_OPS_HTTP_TIMEOUT_MS` request ஒன்றுக்கு ஒருமுறை படிக்கப்படுகிறது, எனவே boot-க்குப் பிறகு `.env`-இல் அமைப்பதும் வேலை செய்யும்; scan concurrency configure செய்யக்கூடியது (`CAREER_OPS_SCAN_CONCURRENCY` / `CAREER_OPS_SCAN_HOST_CONCURRENCY`, defaults மாறவில்லை 32/10).
+- **Telegram strict source real-world parsing-ஐக் கற்கிறது** — Habr Career vacancy links (`/vacancies/<id>` மட்டுமே ஒரு vacancy; profiles, lists, searches மறுக்கின்றன), நான்கு positional employer shapes (`Employer ищет …`, `Title в Employer`, இரண்டாம் வரியில் `Employer is a …`, salary-க்குப் பிறகு employer) role/sector/department/format/person/place captures-க்கான refusal rules உடன், மேலும் client-ஐ மறைக்கும் agency phrasing («название компании-заказчика не раскрыто») post-ஐ drop செய்கிறது.
+- **Job descriptions மேலும் ஆறு board-களில் content filter-ஐ அடைகின்றன** — RemoteOK, Remotive, We Work Remotely, Working Nomads, Jobspresso (முழு post, WordPress excerpt அல்ல) மற்றும் Arbeitnow இப்போது description சுமக்கின்றன; NoDesk titles இரண்டு முறை escape செய்யப்பட்ட ampersand-ஐ decode செய்கின்றன; Jobicy ஒரு row-ஐ காலியாக அறிவிக்கும் முன் HTML entities-ஐ decode செய்கிறது.
+
+### சரி செய்யப்பட்டது
+
+- **Avature** query-style `/JobDetail?jobId=` links + `article` class முதலாக இல்லாத cards-ஐ ஏற்கிறது (Deloitte USI); **Arbeitsagentur** slash கொண்ட reference numbers-ஐ முழுவதும் வேலை செய்ய வைக்கிறது (outgoing URL இரண்டு முறை encode செய்கிறது, liveness rung ஒருமுறை decode செய்து உண்மையான refnr உடன் ஒப்பிடுகிறது); **Getro** `getro_max_pages` board-ஐ சுருக்கினால் எச்சரிக்கிறது — board உண்மையில் முடிந்தால் அமைதியாக இருக்கிறது.
+- **Contributors list** — goldbillka ×19 README-களில் சேர்ந்தார், ta/vi avatar cards பெற்றன, release badges update செய்யப்பட்டன.
+
+### குறிப்புகள்
+
+- Parent சேர்த்த board-body-cap fallback-களுக்கு web-ui-இல் எதுவும் இல்லை: இந்த scanner-இன் transport-இல் body-size cap இல்லை (reads request budget-ஆல் வரம்புப்படுத்தப்படுகின்றன, size failure-ஆல் ஒருபோதும் இல்லை) — documented no-port.
+- verify-portals probe-timeout fix ஒரு no-port: health surface `careers_url` pages-ஐ probe செய்கிறது, ATS board API-களை அல்ல.
+- Telegram strict தன் Unicode-boundary `LOCATIONISH_RE`-ஐ வைத்திருக்கிறது — fork divergence அப்படியே உள்ளது.
+
+## [1.269.2] — 2026-11-07
+
+### சரி செய்யப்பட்டது
+
+- **Concurrent report save-கள் இனி ஒன்றையொன்று clobber செய்யாது (review follow-up)** — report save `server/lib/report-save.mjs::saveReportExclusive`-க்கு நகர்ந்தது: FIRST attempt-ம் epoch-suffix dedup path-ம் இரண்டும் kernel-level exclusive (`wx`); ஒரே slug-ஐ save செய்யும் இரு concurrent pipeline-கள் ஒவ்வொன்றும் தனது சொந்த file-ஐயும் பெயரையும் மீட்டுகிறது (பழைய fallback write வெறும் `w`; epoch-suffix report-ஐ overwrite செய்யக்கூடியது). Race contract இப்போது BEHAVIORALLY நிரூபிக்கப்படுகிறது (fresh write / never-clobber / distinct slugs / 512 KB bound) — source strings-ஐ pin செய்வதற்கு பதிலாக.
+- **Manual report-save route அதன் check-then-write window-ஐ மூடுகிறது** — `overwrite` இல்லாத `POST /api/reports` இப்போது exclusive ஆக எழுதுகிறது (`wx`), பாதையில் தோன்றும் slug-க்கு அதே 409-ஐ தருகிறது; semantics மாறவில்லை (suite பச்சை).
+- **README banner சங்கிலி** — EN README-இன் «Latest release» block இன்னும் v1.268.0-ஐ அறிவித்துக்கொண்டிருந்தது (×18 mirrors புதுப்பிக்கப்பட்டிருந்தன; v1.269.0/1 fan-out-இல் EN source of truth தவறவிடப்பட்டது). இப்போது banner மரபின்படி v1.269.1 lead + v1.269.0 previous.
+
+### குறிப்புகள்
+
+- `jds/` capture write மாறவில்லை: அதன் epoch-suffix பெயர் கட்டமைப்பினாலேயே collision-இல்லாதது; sanitize+bound content contract (CodeQL #755) ஏற்கனவே v1.268.1-இல் இறங்கிவிட்டது.
+- Test count 7699 → **7704** (+5: behavioral report-save suite).
+
+## [1.269.1] — 2026-11-07
+
+### சேர்க்கப்பட்டது
+
+- **Help ×19: kanban funnel + விரிவான புள்ளிவிவரங்கள்** — v1.269.0 இரு அம்சங்களும் இப்போது ஒவ்வொரு help bundle-இலும் ஆவணப்படுத்தப்பட்டுள்ளன (§11 Tracker «kanban funnel board»: table/funnel toggle, optimistic drag + revert, keyboard, notes/interview modal; §26 Statistics «விரிவான புள்ளிவிவரங்கள்»: currency selector, period windows, search + AND facets, நான்கு charts, drill-down); H3-parity gate 129 → **131**.
+- **Live verification (CAR-239)** — evaluate-locale-parity + evaluate-repeatability உண்மையான corpus/provider-இன் (openrouter/deepseek-v3.2) மீது LIVE ஆக இயங்குகிறது: 19 locale spread **0.0** (gate ≤ 0.5), intra-locale repeat spread **0.0 ×3** (gate ≤ 0.2), scoring-cache hit 27/28 calls, ~34k cached tokens, வெப்ப நிலையில் ≈$0.006/eval. எண்கள்: docs/sdd/specs/2026-11-07-live-eval-numbers.md.
+
+### சரி செய்யப்பட்டது
+
+- **Prod latency வால் (CAR-236)** — SPA ஒவ்வொரு navigation-இலும் ஒவ்வொரு tracker row-ஐயும் அனுப்புவதை நிறுத்துகிறது: mount-க்கு ஒரே ஒரு பகிர்வு tracker read (tracker/pipeline/stats தலா 2–3 calls), table server-side ஆக paginate ஆகிறது (`?page&pageSize=200&status` — 250 seeded rows: page 1 = 200, page 2 = 50), funnel board mount-க்கு ஒரே ஒரு all-rows read-ஐ வைத்திருக்கிறது, funnel/stage counts server-இன் whole-history `funnel` payload-இல் பயணிக்கின்றன.
+- **tracker-v2 Playwright relabel** — suite CAR-237-க்கு முந்தைய «Kanban» tab label-இல் பொருத்தப்பட்டிருந்தது; வழங்கப்பட்ட «Воронка/Funnel» contract-க்கு புதுப்பிக்கப்பட்டது.
+
+### குறிப்புகள்
+
+- Tracker table-இன் text/score/commute வடிகட்டிகள் தற்போதைய page-க்குள் client-side ஆகவே இருக்கின்றன (scope மாறவில்லை); whole-history எண்கள் server-இன் `funnel` payload-இலிருந்து வருகின்றன.
+- Help bundle-களின் H3 gate-கள் உயர்த்தப்பட்டன (129 → 131) — எண்ணிக்கை பொருத்தப்பட்ட contract, soft target அல்ல.
+
+## [1.269.0] — 2026-11-06
+
+### சேர்க்கப்பட்டது
+
+- **Kanban funnel board (CAR-237)** — `#/tracker` «Воронка» view-ஐப் பெறுகிறது: columns = canonical statuses, cards column-களுக்கு இடையில் drag செய்யப்படும் (HTML5 DnD + keyboard ←/→ + mobile status select), ஒவ்வொரு நகர்வும் canonical `POST /api/tracker/status`; ஒரு card-க்கு modal notes மற்றும் interview நேரத்தை வைத்திருக்கும் (Notes cell-இல் எழுதப்படும்). மெக்கானிசம் Fighter90/flow-இலிருந்து ஆராயப்பட்டது (optimistic move + revert, drop outline, keyboard-first). Table view இரண்டாவது tab-ஆக இருக்கிறது.
+- **விரிவான புள்ளிவிவரங்கள் (CAR-247)** — `#/stats`-இன் «Детали» tab: display-currency selector (USD→EUR/RUB/GBP/CNY மாற்றத்தை ஒவ்வொரு எண்ணும் chart axis-உம் மதிக்கிறது), period selector (மாதம்/காலாண்டு/ஆண்டு/எல்லாம்), text search + AND-இணைக்கக்கூடிய facet chips (நாடு/status/மூலம், எண்ணிக்கைகளுடன்), நான்கு charts (நாடுவாரி சம்பளம் min–med–max, status funnel, மாத இயக்கம், முதன்மை நிறுவனங்கள்), reports-க்கு sort செய்யக்கூடிய drill-down.
+- **அறிக்கை ஆழம் மீட்டெடுக்கப்பட்டது (CAR-245)** — ≤5 வாக்கிய render cap-க்கு பதிலாக நங்கூரமிட்ட floor (ஒரு block-க்கு ≥3 உள்ளடக்கமுள்ள bullets, 1500–2500 சொற்கள்); server சேமிக்கப்படும் ஒவ்வொரு அறிக்கையிலும் `## Job Description (archived verbatim)` பகுதியை இணைக்கிறது (parent ஒப்பந்தம்); 2500 எழுத்துகளுக்குக் கீழ் ஒல்லியான-உடல் எச்சரிக்கை இயங்கும்.
+- **cvstart.org hero video** — landing hero ஒலியற்ற looping video underlay சுமக்கிறது (aixle-பாணி கூட்டம்), dark overlay மூலம் தற்போதைய palette-இல் உருகுகிறது (புதிய hues இல்லை), fade-in + scroll-reveal animations, mobile/reduced-motion-இல் static poster fallback.
+- **Perf probe** — `scripts/remote-qa/perf-probe.mjs` (TTFB/total/bytes × 8 hot paths, ஒவ்வொரு endpoint-க்கும் தீர்ப்பு).
+
+### சரி செய்யப்பட்டது
+
+- **Prod page latency (CAR-236)** — சூடான read paths-இல் mtime-கீ காச்கள்: map/jobs index ஒவ்வொரு JD capture-ஐயும் முழுமையாக இனி படிக்காது (1.5 KB heads, dir-stat memo), tracker parse கோப்பு பதிப்புக்கு காச் ஆகிறது (ஒரு navigation-க்கு 2–4× → 1), report-கோப்பு முடிவு memoize செய்யப்பட்டது, `/api/dashboard` reports-இன் slim வடிவத்தைப் படிக்கிறது; `/api/reports?fields=slim` கிடைக்கிறது.
+- **check-dist 2×h1** — EN master-இன் `# Changelog` H1 README-பாணி lead-க்குக் கீழ் அமர்ந்திருந்து site mirror-இன் பக்கம் 1-க்குள் நுழைந்தது (lead முன்னே சேர்க்கப்பட்டதிலிருந்து சொந்த h1-க்கு அடுத்ததாக இரண்டாவது `<h1>`); இரட்டிப்பான title வரி mirror-இயற்றும்போது கைவிடப்படுகிறது.
+- **Race-இல்லாத report உருவாக்கம் (CodeQL #752)** — auto-pipeline-இன் report சேமிப்பு exclusive `wx` flag-ஐப் பயன்படுத்துகிறது: இணையான pipeline இனி existsSync-then-write TOCTOU-ஐ ஊடுருவ முடியாது; EEXIST epoch-suffix dedup path-ஆக விழுகிறது.
+- **CodeQL sweep வால்** — jds/ மற்றும் report எழுத்துகள் parent-இன் REQUIRED archival design ஆக ஆவணப்படுத்தப்பட்டன (sanitize செய்யப்பட்ட + size-bounded உள்ளடக்கம், நிலையான epoch-suffix paths); note-நிலை பயன்படுத்தாத மாறிகள் சுத்தம் செய்யப்பட்டன.
+
+### குறிப்புகள்
+
+- Kanban funnel table view இயல்பான முதன்மை மாற்று-வழியாக அப்படியே வழங்கப்படுகிறது — புதிய «Воронка | Таблица» toggle-இல் மாறலாம் (persist ஆகும்).
+- விரிவான புள்ளிவிவரங்கள் தற்போதைய endpoints-இன் மேல் client-side திரட்டுகின்றன (புதிய routes இல்லை); தெரியாத display currencies USD-க்கு விழுகின்றன.
+- Migration runner-கள் (v1.268.1) dry-run default-இல் தொடர்கின்றன — apply உரிமையாளரின் செயலாகவே இருக்கிறது.
 
 ## [1.268.1] — 2026-11-06
 

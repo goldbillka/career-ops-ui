@@ -8,7 +8,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLocationFilter } from '../server/lib/location-filter.mjs';
+import { buildLocationFilter, resolveDedupIncludeLocation } from '../server/lib/location-filter.mjs';
 
 test('no location_filter → everything passes', () => {
   const f = buildLocationFilter(null);
@@ -140,4 +140,167 @@ test('location_filter: strict counts block_hard as a restricting tier', () => {
 test('location_filter: always_allow alone (no block) passes everything', () => {
   const f = buildLocationFilter({ always_allow: ['united kingdom'] });
   assert.equal(f('Tokyo, Japan'), true, 'no block tier → nothing to override');
+});
+
+// ── #6413 / parent #6553 — worldwide labels in country-only filters ─────────
+// A `location_filter` written entirely in country terms ("United States", "DE",
+// "U.K.") used to reject every posting whose location is exactly "Worldwide" /
+// "Anywhere in the World" / "Remote (worldwide)" — a KNOWN worldwide-eligible
+// role misread as missing location data. Parent fix: when BOTH allow-lists
+// contain only exact country names/aliases/ISO tokens and the config is not
+// strict, the exact worldwide labels pass — but block/block_hard still win and
+// qualified labels ("Worldwide except Canada") never do.
+
+import { isCountryKeyword } from '../server/lib/sources/_country.mjs';
+
+const WORLDWIDE_LABELS = ['Worldwide', 'Anywhere in the World', 'Remote (worldwide)'];
+const COUNTRY_ONLY_FILTER = {
+  always_allow: ['United States', 'USA'],
+  allow: ['United States', 'USA'],
+};
+
+test('worldwide: country-only lists accept the exact label case-insensitively (non-strict)', () => {
+  for (const label of WORLDWIDE_LABELS) {
+    for (const strict of [undefined, false]) {
+      const accepts = buildLocationFilter({ ...COUNTRY_ONLY_FILTER, strict });
+      assert.equal(accepts(label), true, `${label} strict=${strict}`);
+      assert.equal(accepts(`  ${label.toUpperCase()}  `), true, `${label} padded strict=${strict}`);
+    }
+  }
+});
+
+test('worldwide: explicit block and block_hard still win over the label', () => {
+  for (const label of WORLDWIDE_LABELS) {
+    for (const tier of ['block', 'block_hard']) {
+      const f = buildLocationFilter({ ...COUNTRY_ONLY_FILTER, [tier]: [label] });
+      assert.equal(f(label), false, `${tier} rejects ${label}`);
+    }
+  }
+});
+
+test('worldwide: admission recognizes shared country names, aliases and ISO codes', () => {
+  for (const country of ['Bangladesh', 'Canada', 'United Kingdom', 'U.K.', 'United States of America', 'DE', 'DEU', 'IN', 'Puerto Rico', 'PRI', 'Kosovo', 'XK']) {
+    const accepts = buildLocationFilter({ allow: [country] });
+    assert.equal(accepts('Worldwide'), true, country);
+  }
+});
+
+test('worldwide: labels do not broaden city-only or mixed city/country allow-lists', () => {
+  for (const config of [
+    { allow: ['New York'] },
+    { allow: ['United States', 'New York'] },
+    { always_allow: ['United States'], allow: ['United States', 'New York'] },
+    { always_allow: ['New York'], allow: ['United States'] },
+  ]) {
+    const accepts = buildLocationFilter(config);
+    for (const label of WORLDWIDE_LABELS) {
+      assert.equal(accepts(label), false, `${JSON.stringify(config)} vs ${label}`);
+    }
+  }
+  for (const allow of [['Europe'], ['EU'], ['United States or Canada']]) {
+    assert.equal(buildLocationFilter({ allow })('Worldwide'), false, JSON.stringify(allow));
+  }
+});
+
+test('worldwide: QO allow-list does not admit Worldwide (pseudo-regions are not countries)', () => {
+  const accepts = buildLocationFilter({ allow: ['QO'] });
+  assert.equal(accepts('Worldwide'), false);
+  assert.equal(accepts('QO'), true, 'explicit region keyword still matches');
+});
+
+test('worldwide: country keywords exclude CLDR subdivisions, aggregates and pseudo-regions', () => {
+  for (const [code, name] of [
+    ['AC', 'Ascension Island'], ['CP', 'Clipperton Island'], ['CQ', 'Sark'],
+    ['DG', 'Diego Garcia'], ['EA', 'Ceuta & Melilla'], ['IC', 'Canary Islands'],
+    ['TA', 'Tristan da Cunha'], ['QO', 'Outlying Oceania'],
+    ['XA', 'Pseudo-Accents'], ['XB', 'Pseudo-Bidi'],
+    ['EU', 'European Union'], ['EZ', 'Eurozone'], ['UN', 'United Nations'],
+    ['ZZ', 'Unknown Region'],
+  ]) {
+    assert.equal(isCountryKeyword(code), false, code);
+    assert.equal(isCountryKeyword(name), false, name);
+  }
+});
+
+test('worldwide: unrecognized or qualified labels do not acquire worldwide eligibility', () => {
+  const accepts = buildLocationFilter(COUNTRY_ONLY_FILTER);
+  for (const location of [
+    'Remote', 'Unknown', 'Anywhere', 'Global', 'Canada',
+    'Not worldwide', 'Worldwide except Canada', 'Worldwide (US only)',
+    'Worldwide, Europe', 'Remote (worldwide) - US only',
+    'Anywhere  in the World', 'Worldwide - extra',
+  ]) {
+    assert.equal(accepts(location), false, location);
+  }
+});
+
+test('worldwide: unknown locations and strict mode keep their existing behavior', () => {
+  for (const strict of [false, true]) {
+    const accepts = buildLocationFilter({ ...COUNTRY_ONLY_FILTER, strict });
+    for (const location of ['', '  ', undefined, null, 42, {}]) {
+      assert.equal(accepts(location), !strict, `strict=${strict} location=${String(location)}`);
+    }
+  }
+  const strict = buildLocationFilter({ ...COUNTRY_ONLY_FILTER, strict: true });
+  for (const label of WORLDWIDE_LABELS) assert.equal(strict(label), false, label);
+  assert.equal(strict('United States'), true, 'strict still admits matching countries');
+  assert.equal(buildLocationFilter({ strict: true, allow: ['Worldwide'] })('Worldwide'), true,
+    'an explicit Worldwide allow entry still works');
+  assert.equal(buildLocationFilter({ strict: true })('Worldwide'), true, 'strict alone stays inert');
+});
+
+test('worldwide: block substring inside the label rejects it (Remote (worldwide) vs block remote)', () => {
+  const f = buildLocationFilter({ ...COUNTRY_ONLY_FILTER, block: ['remote'] });
+  assert.equal(f('Remote (worldwide)'), false, 'web-ui matches block by substring, unchanged');
+});
+
+// ───────────── resolveDedupIncludeLocation (upstream #6784) ─────────────
+// Whether the company+role dedupe key includes location. The parent's
+// scan.mjs switch (f4ebc459): collapsing every city of one role into one
+// entry is deliberate and stays the default, but when a
+// `location_filter.workplace_policy` is set the user's eligibility is
+// location-bound — the filter cannot choose between two cities of the same
+// role, so the key must include location and each allowed city survives.
+// Strict booleans win: an explicit false stays off even with a policy set.
+
+test('dedup-include-location: absent switch and no policy → off', () => {
+  assert.equal(resolveDedupIncludeLocation({}), false);
+  assert.equal(resolveDedupIncludeLocation(), false);
+});
+
+test('dedup-include-location: strict boolean true turns it on, explicit false wins over a policy', () => {
+  assert.equal(resolveDedupIncludeLocation({ scan_history: { dedup_include_location: true } }), true);
+  assert.equal(resolveDedupIncludeLocation({
+    scan_history: { dedup_include_location: false },
+    location_filter: { workplace_policy: { onsite_locations: ['London'], remote_countries: ['GB'] } },
+  }), false, 'an explicit false is honored — a stray string/number is a typo, not a signal');
+});
+
+test('dedup-include-location: a typo value without a policy stays off', () => {
+  // A stray string or number is a typo; the safe reading of a typo is the
+  // default behavior, not a pipeline full of city variants nobody asked for.
+  assert.equal(resolveDedupIncludeLocation({ scan_history: { dedup_include_location: 'yes' } }), false);
+  assert.equal(resolveDedupIncludeLocation({ scan_history: { dedup_include_location: 1 } }), false);
+});
+
+test('dedup-include-location: a workplace_policy object turns it on', () => {
+  assert.equal(resolveDedupIncludeLocation({
+    location_filter: { workplace_policy: { onsite_locations: ['London'], remote_countries: ['GB'] } },
+  }), true);
+});
+
+test('dedup-include-location: a non-object policy does not turn it on', () => {
+  // An array is not a policy object — the parent throws on it when the
+  // filter is built; for the dedup switch it simply means "off".
+  assert.equal(resolveDedupIncludeLocation({ location_filter: { workplace_policy: [] } }), false);
+  assert.equal(resolveDedupIncludeLocation({ location_filter: { workplace_policy: 'remote' } }), false);
+  assert.equal(resolveDedupIncludeLocation({ location_filter: { workplace_policy: true } }), false);
+  assert.equal(resolveDedupIncludeLocation({ location_filter: {} }), false);
+});
+
+test('dedup-include-location: strict true beats even a policy turned on by another shape', () => {
+  assert.equal(resolveDedupIncludeLocation({
+    scan_history: { dedup_include_location: true },
+    location_filter: { workplace_policy: [] },
+  }), true, 'an explicit true is honored regardless of the policy');
 });

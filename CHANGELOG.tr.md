@@ -1,6 +1,432 @@
 # Changelog (Türkçe)
 
 > Bu changelog artık tüm sürüm geçmişini içerir. Türkçe yerelleştirmenin eklenmesinden (v1.85.0) önce yayınlanan girdiler aşağıda İngilizce özgün hâliyle yer alır — çeviri bekliyor; asıl kaynak [🇬🇧 CHANGELOG.md](CHANGELOG.md)'dir.
+> _[1.271.3]'ten itibaren girdiler çeviri bekliyor — İngilizce orijinal aşağıda._
+
+## [1.271.35] — 2026-12-07
+
+### Düzeltildi
+- **Kaldırıldı**: Ukraynaca (uk) projenin tamamından kaldırıldı — uygulama (dil seçici, sözlük, yardım kılavuzu, LLM yanıt dili), cvstart.org açılış sayfası (artık /uk/ sayfası, hreflang veya site haritası girdisi yok), README.uk.md ve CHANGELOG.uk.md ile her README ve CHANGELOG'daki çeviri bağlantıları ve wiki. Proje artık 18 dil sunuyor.
+
+### Notlar
+- Ukraynaca ayarlı bir tarayıcı veya kayıtlı `uk` seçimi artık İngilizce açılır. Ukraynaca blok numaralandırmalı (А–Ж, «Оцінка») mevcut raporlar hâlâ doğru okunur.
+- Bilerek DEĞİŞTİRİLMEDİ: geçmiş CHANGELOG girdileri ve Birleşik Krallık (`UK`) ülke/konum işleme.
+
+
+## [1.271.34] — 2026-12-06
+
+### Düzeltildi
+- **Fix**: `GET /api/scan-results` no longer re-parses and re-annotates the whole `data/last-scan.json` on every call — the served snapshot is memoized on the mtime+size of `last-scan.json` and `profile.yml`. Concurrent scan/map mounts during Remote QA had pushed the production viewer past its V8 heap limit (systemd restart, 502 meanwhile).
+- **Fix**: the swarm cycle log copies every character of a prod-probe verdict (status, error text, answered version) from a constant alphabet, never from the network answer — CodeQL `js/http-to-file-access` #829/#830 closed.
+- **Site & README**: a video overview section (RU page → Russian video, every other locale → English) opens in the existing popup; the READMEs link the new overview video instead of the retired preview.
+
+### Notlar
+- Deliberately NOT changed: the scan payload shape, paging and the 4000-row cap; other heavy endpoints (pipeline, reports, tracker) are untouched in this patch.
+
+
+## [1.271.33] — 2026-12-05
+
+### Düzeltildi
+- **Fix**: a reviewer timeout in the swarm is no longer treated as approval — an unreviewed change can no longer proceed to release without a verdict (as CAR-366 did).
+
+### Notlar
+- Deliberately NOT changed: the reviewer's own criteria and prompts, and the manual (non-swarm) ship train — only how the orchestrator handles a timed-out review.
+
+
+## [1.271.32] — 2026-12-05
+
+### Düzeltildi
+- **Fix**: the swarm orchestrator no longer launches remote QA while production is still settling after a deploy, which produced 502s on every route; it now waits for the server to stabilise first.
+
+### Notlar
+- Deliberately NOT changed: the deploy workflow and the remote QA checks themselves; only the moment the orchestrator starts remote QA moved.
+
+
+## [1.271.31] — 2026-12-05
+
+### Düzeltildi
+- **Added** trajectory graders to the workflow evals: `changed_paths` catches out-of-scope files and forbidden edits (user data, guard modules, workflows); `command_seen` requires each narrow test to run as `node --test <file>`, so a green gate cannot hide an undisciplined run.
+
+### Notlar
+- Deliberately NOT changed: product code and the swarm orchestrator — the graders live in the eval harness only, and a live session is graded through `--trajectory <record.json>` on `node evals/workflow/run.mjs`.
+
+
+## [1.271.30] — 2026-12-05
+
+### Düzeltildi
+- **Fix** — the swarm orchestrator now cleans up worktrees and branches once a release is done, so finished work no longer piles up as endless stale worktrees and leftover branches in the repository.
+
+### Notlar
+- Deliberately NOT changed: nothing is removed before a release is finished — in-flight task worktrees and branches are left alone, and pre-release behaviour stays as it was.
+
+
+## [1.271.29] — 2026-12-05
+
+### Düzeltildi
+- **Changed**: the swarm reviewer role now asks for counterexamples, provable findings and a check for tests bent to pass, so review findings can be verified; the orchestrator, README and tests were updated to match.
+
+### Notlar
+- Deliberately NOT changed: the other swarm role prompts; this change touches only the reviewer role, the orchestrator, its README and tests.
+
+
+## [1.271.28] — 2026-12-05
+
+### Düzeltildi
+- **Added**: a round progress journal at `.swarm/progress.md`, written by the swarm orchestrator between executor rounds, so the run leaves a readable record of its progress instead of console output alone.
+
+### Notlar
+- Deliberately NOT changed: how executor rounds themselves are dispatched (worktrees, branches, gates) and the Linear status flow; the journal only records progress and is not a new gate.
+
+
+## [1.271.27] — 2026-12-05
+
+### Düzeltildi
+- **Fix**: the swarm cycle now runs in an isolated worktree, and a guard between phases checks that HEAD is still the task branch, so no phase can quietly run against the wrong branch.
+
+### Notlar
+- Deliberately NOT changed: the other role prompts (only the executor's is updated) and the application code itself — this is swarm tooling only, with no new dependency.
+
+
+## [1.271.26] — 2026-12-05
+
+### Düzeltildi
+- **Fix**: Greenhouse postings now give `content_filter` the full job text, office data is covered as well, and a `descriptions-omitted` marker plus clearer scan-summary wording shows when descriptions were left out.
+
+### Notlar
+- Deliberately NOT changed: the `content_filter` matching rules themselves; only the job text Greenhouse hands to the filter.
+
+
+## [1.271.25] — 2026-12-04
+
+### Düzeltildi
+- **Fix** — Rippling postings spanning multiple offices now fold into one row (all locations kept) and carry the country in their location, so multi-site roles no longer fragment into separate scan rows.
+
+### Notlar
+- Deliberately NOT changed: other scan sources — this folds only the Rippling board's multi-location rows; scanner-wide location handling stays untouched.
+
+
+## [1.271.24] — 2026-12-04
+
+### Düzeltildi
+- **Added** full-feed walking for the Teamtailor source: boards with more than 100 vacancies are now scanned completely, with locations, Remote markers and labels parsed into each job row.
+
+### Notlar
+- Deliberately NOT changed: the `tracked_companies` entry format in portals.yml — existing Teamtailor entries keep working without any user edits.
+
+
+## [1.271.23] — 2026-12-04
+
+### Düzeltildi
+- **Added**: per-entry `title_filter` for tracked companies, a server-side workplace filter in the scan pipeline, and Washington DC location matching — filtering is no longer one-size-fits-all across all sources.
+
+### Notlar
+- Deliberately NOT changed: the global filter semantics — entries in `portals.yml` without their own `title_filter` keep the existing global behavior, with no defaults added.
+
+
+## [1.271.22] — 2026-12-04
+
+### Düzeltildi
+- **Fix** — Repost detection now enforces a minimum span between listings and skips aggregator sources, closing pre-range drift that flagged unchanged jobs as reposts in scan history.
+
+### Notlar
+- Deliberately NOT changed: aggregator boards themselves — they remain scan sources; only repost clustering skips them, and the duplicate-URL dedup key logic is untouched.
+
+
+## [1.271.21] — 2026-12-03
+
+### Düzeltildi
+- **Fix** Hardened the scanner transport: board-cache keys now include request headers, the private-address guard recognizes IPv6 transition forms, and Cloudflare-challenge pages fail loudly instead of parsing as empty boards.
+
+### Notlar
+- Deliberately NOT changed: per-source fetch logic and cache eviction behavior — only cache keying, private-range validation and challenge detection were touched.
+
+
+## [1.271.20] — 2026-11-29
+
+### Düzeltildi
+- **Fix** — HTML stripping in `routes/auto-pipeline` and `routes/pipeline` could go quadratic on large input; new linear helpers in `html-to-text.mjs` replace it, and `cv-voice`/`jd-parse` now share them, so long job posts no longer stall the request.
+
+### Notlar
+- Deliberately NOT changed: the strip semantics themselves — output text, sanitizer rules and route contracts stay byte-compatible, so no i18n string or caller had to move; only the internal algorithm changed.
+
+
+## [1.271.19] — 2026-11-29
+
+### Düzeltildi
+- **Fix** Lever, LandingJobs, RemoteOK, Remote.com and Recruitee now read workplace type (`workplaceType`) and salary more reliably, so scan rows from these five boards show where the job is done and what they pay; RemoteOK rows whose repaired title comes out empty are dropped (parent #7008, #7765, #7202, #7660, #7605, #7495).
+
+### Notlar
+- Deliberately NOT changed: the adapters behind these five sources, the source registry counts and the scan UI; the change is in the five source parsers and their tests only.
+
+
+## [1.271.18] — 2026-11-29
+
+### Düzeltildi
+- **Fix** jobstreet Philippines now links to real posting paths, workable `/j/` URLs resolve, softgarden hrefs parse, and Greenhouse EU embed slugs are accepted, so these boards stop returning dead or missing jobs.
+
+### Notlar
+- Deliberately NOT changed: the source registry counts and unrelated adapters; only these four board paths were corrected.
+
+
+## [1.271.17] — 2026-11-28
+
+### Düzeltildi
+- **Added** deeper SmartRecruiters board coverage: the page-walk cap rose from 100 to 300 pages (parent #7346), so very large tenants are scanned further before truncation instead of silently ending early.
+
+### Notlar
+- Deliberately NOT changed: every other source keeps its existing page cap — only SmartRecruiters follows parent #7346; no pagination shape, page size, or request settings were touched.
+
+
+## [1.271.16] — 2026-11-13
+
+### Eklendi
+
+- **rexx-systems — YENİ bir tarama kaynağı** (Rexx Systems kariyer siteleri; kayıt **141 = 136 EN + 5 RU · 136 adaptör**). Bir rexx portalı işverenin markalı barındırıcısında yaşar (jobs.firma.com, karriere.firma.de — rexx bulutuna bir CNAME), bu yüzden bağlantı **yalnızca açık pin ile**: portals.yml içinde `provider: rexx` + `careers_url`; hiçbir şey otomatik sahiplenilmez. Gezinme, `stellenangebote.html` listesini okur (eski ve yeni skin), ham satır sayısına göre sayfalanır, tekrar sayfaları algılar, tarihleri RSS akışından best-effort okur, 200 sayfa üst sınırı, getirme hatalarında kısmi sonuçları tutar ve kırpılmayı işaretler (`page-cap` / `fetch-error` / `repeat-page`). Kapsam satırda %98,5 / dallarda %93,1 — eşikmanın üzerinde, muafiyet yok. (CAR-270, ebeveyn #6946)
+- **Lever maaşı** — ilanın `salaryRange`'i artık Ashby ile aynı yıllandırma temelinde okunur (haftada 40 saat · yılda 52 hafta): saatlik ×2080, günlük ×260, haftalık ×52, aylık ×12, yıllık ×1; tek taraflı bir aralık eksik sınırı diğerinden tamamlar, sınırlar sıralanır, bilinmeyen bir aralık maaşı boş bırakır (asla tahmin edilmez), para birimi normalleştirilir. Lever panoları için pipeline `comp` sütununu doldurur. (CAR-271, ebeveyn #6907/#6922)
+- **workable ve bamboohr için listingIdentity** — ilanlar, widget kısa kodundan / BambooHR kiracısından + iş kimliğinden oluşturulan ATS'nin yerleşik kimliğini taşır `{ats_provider, board_slug, posting_id}` (#6966/#6955) — v1.271.13'teki SmartRecruiters/JOIN ile aynı sözleşme. Opak-id kuralları: kırpma yok, büyük/küçük harf katlaması yok, sayılar asla zorlanmaz, kanonik olmayan kimlikler URL tekilleştirmesine düşer. (CAR-272/CAR-273)
+
+### Düzeltildi
+
+- **avature gezinmesi** (#6971): kendi şemasını taşıyan bağlantılar (`javascript:`, `data:`, `mailto:`) düşürülür — yalnızca http(s) bir iş bağlantısıdır; ve takılma kontrolü, gerçekten boş bir sayfa (dur), tüm bağlantıları düşürülmüş bir sayfa (ilerle — ofset hareket etti, gezinme sürer) ve tekrarlanan bir sayfa (dur) arasında ayrım yapar. Daha önce, tüm bağlantıları düşürülmüş bir kart sayfası gezinmeyi erken bitiriyordu. (CAR-274)
+- **gupy gizli sayfaları** (#6892): gizli kariyer sayfaları artık Gupy'nin yer tutucu logosu `confidencial_logo.png` ve /confidencia/i ile eşleşen bir kiracı alt alan adıyla da düşürülür — arama yükü onları işaretlemez, adları serbest metindir. (CAR-275)
+
+### Notlar
+
+- Ebeveyn deltasından (32 commit, `da28ef95..eaa74c4b`) port edilmedi: **Hindistan (modes/in/)** ve **Avusturya (modes/at/)** pazar katmanları — ebeveynin değerlendirme istemleri, web-ui modes çalıştırmaz; **panonun Inbox sekmesi** ve diğer `web/` düzeltmeleri — ebeveynin Go panosu / Next uygulaması, bu SPA değil; **greenhouse/ashby/lever'in panolmayan yanıtta throw'u** (#6918) — web-ui v1.242.0'dan beri `_shape.mjs` üzerinden bozuk bir 200'da throw ediyor, upstream yetişti; **seek_searches yazım hata kaydı** (#6948) — web-ui'nin seek_searches okuyucusu yok; **pracecz test geri yükleme** (#6957) — web-ui'nin pracecz kaynağı yok; evaluator/batch/latex/backup/updater/cv-facts düzeltmeleri — bu deposunun çalıştırmadığı ebeveyn CLI araçları.
+- Dalga, 6 ajanlı bir sürü tarafından yürütüldü (port birimi başına bir ajan, ayrık dosya sahipliği, worktree'ler + red→green), paylaşılan kayıt/gate dosyaları üzerinde tek bir orkestratör geçişinde entegre edildi.
+
+## [1.271.15] — 2026-11-12
+
+### Düzeltildi
+- **CAR-269 kapatıldı: kapsam borcu ödendi ve muafiyetler kaldırıldı** — dosya başına kapsam eşiğinden muaf tutulan her dosya artık gerçekten eşiğin üzerinde ölçüyor: `jd-parse` 78,77 → 98,62 % dallanma, `sources/talentlink` 85,49 → 100 %, `sources/tkms` → 100 %, `portals/adapters/tkms` 88,89 → 100 %, `_salary-text` 88,57 → 100 %, `posting-close` 92,94 → 100 %, `states` 95,65 → 100 % (Node 22 ve Node 20 üzerinde doğrulandı). Coverage-baseline muafiyet listesi artık hiçbir ürün kaynağı taşımıyor. Yapısal olarak ölü savunma dallanmaları gerekçeleriyle birlikte `node:coverage ignore` işaretleri taşıyor. (+39 test)
+
+### Notlar
+- Bilinçli olarak DEĞİŞTİRİLMEDİ: hiçbir kaynak dosya mantığına dokunulmadı — dalga testler artı üç coverage-ignore işaretinden ibaret; kayıt defteri, tarama akışları ve uç noktalar tam olarak v1.271.14 gibi davranıyor.
+
+## [1.271.14] — 2026-11-12
+
+### Düzeltildi
+- **v1.271.13'ün yeniden yayımlanması** — v1.271.13 etiketi deploy'un ortasında yeniden kesildi (`_salary-text.mjs` için kapsam muafiyeti etiket ile deploy arasında geldi), bu da üretim checkout'ının önbelleğindeki etiketle yarıştı: üretim v1.271.12'de kaldı, diğer tüm kontroller yeşildi. Bu sürüm aynı içeriği artı o muafiyeti taşır ve üretim checkout'ının hiç önbelleğe almadığı bir etiketten kesildi.
+
+### Notlar
+- Kasıtlı olarak DEĞİŞTİRİLMEDİ: v1.271.13'ün belgelenmiş no-port'larının ötesinde bir şey yok (Workable'ın feed walker'ı, Google zaten paritede); tarama filtreleme ve dedup ile kayıt sayıları (140 = 135 EN + 5 RU · 135 adapters), v1.271.13'ün gönderdiği haliyle kalıyor.
+
+## [1.271.13] — 2026-11-12
+
+### Eklendi
+- **career-ops upstream `d8b292df`'e karşı parent-sync dalgası** (fork'un son senkronundan beri 88 upstream commit; fork `da28ef95` olarak push edildi, sapmalar savunuldu): **Ashby** — ilan API'si için kendi 64 MB gövde tavanı ve embed-liste yedeği (#6674); **SmartRecruiters** — pacing, yeniden denemeler, kesilme uyarıları ve sayfa-sınır etiketiyle isteğe bağlı `max_pages` yükseltmeleri (100'de sınırlandırılır) + yeniden yayına dayanıklı `listingIdentity` (#6799/#6936); **SuccessFactors** — public-https ana makine koruması, isteğe bağlı `max_pages`/`max_jobs` tavanları (400/10000), kesilme uyarıları (#6697); **Amazon** — bildirilen kayıt sayısına göre sınırlandırılan geçiş, 100 sayfa tavanı, sınır kesintisi kısmi olarak işaretlenir (#6938); **Join** — tam sayı iş kimliğinden yeniden yayına dayanıklı `listingIdentity` (#6950); **OracleCloud** — sayfa bütçesi bildirilen `TotalJobsCount`'tan otomatik boyutlandırılır; **Darwinbox** — ana makine sabitlemesi genişletildi, hiç okunmamış bir toplam artık aktarılmıyor; **Jobstreet/SEEK** — `au.seek.com` API-köken geçişi, ayrıntı bağlantıları eski ana makinelerde kalıyor; **Platsbanken/TheHub/A16z/Arbeitnow/Greenhouse** — kimlik zorlaması, ilk sayfa hatasında kısmi işaretleme, bir `/offices` zenginleştirme tavanı.
+- **Tarama sınırları**: giriş başına `max_response_mb` (alıcıyı koruyan), katı boolean'lardan okunan workplace-policy dedup anahtarı (#6784), zaman sınırıyla durdurulan bir taramanın önceden bulunan rolleri koruduğunu sabitleyen testler (#6779).
+- **Yeni paylaşılan maaş-metni yardımcısı** (`_salary-text.mjs`) — parent'in maaş ayrıştırması (Nordik ve Çin biçimleri) sağlayıcıların yeniden kullanımı için.
+
+### Düzeltildi
+- **CodeQL dalgası**: `jd-parse.mjs` içindeki ölü koşul ve kullanılmayan eşleşme değişkeni kaynağında temizlendi; URL biçimli test iğneleri → tam hücre/token eşleşmeleri; kullanılmayan importlar kaldırıldı; bildirimden önce kullanılan bir release-manager değişkeni (swarm'ın bir sonraki sürümünü çökertirdi) düzeltildi.
+
+### Notlar
+- Kasıtlı olarak DEĞİŞTİRİLMEDİ: **Workable** (parent'in değişikliği onun `scan-ats-full` feed walker'ında yaşıyor — belgelenmiş bir no-port), **Google** (zaten paritede), tarama filtreleme ve dedup, kayıt sayıları (140 = 135 EN + 5 RU · 135 adapters değişmedi).
+
+## [1.271.12] — 2026-11-12
+
+### Düzeltildi
+- **The `#/scan` page's mount-time payloads are bounded** — the prod perf probe measured the search page's two data endpoints at 1.9 s / 3.77 MB (`/api/scan-results`) and 4.6 s / 2.97 MB (`/api/scan/reposts`): the page waited ~6.5 s of API time per visit. Both are fixed without changing what renders: each row's `description` is now capped server-side at 4000 chars — exactly the slice the SPA already applies, so rows render byte-identical while the wire stops carrying descriptions the client would throw away; and the repost clustering is memoized on the scan-history's mtime+size+window, so the expensive pass runs once per history change instead of on every page mount. The perf probe also covers the scan page's endpoints now (`/api/scan-results`, `/api/scan/sources`, `/api/scan/reposts`, `/api/portals`), so regressions here are measured, not anecdotal. (+5 tests, tests/scan-wire-weight.test.mjs)
+
+### Notlar
+- Deliberately NOT changed: the `/api/pipeline` endpoint stays as-is (the CAR-250 data-owner design work, ~1.9 s / 1.28 MB on prod, documented); scan filtering, dedup and the repost detection algorithm are untouched — only where the wire stops and when the computation re-runs.
+
+## [1.271.11] — 2026-11-12
+
+### Düzeltildi
+- **Fix** — Liveness checker now recognizes Norwegian closure banners (#6788), so expired Norwegian postings stop reading as live and resurfacing in scans; new tests cover this plus scanner snapshot-safety cases (#6757, #6784, #6779).
+
+### Notlar
+- Deliberately NOT changed: the hard/soft expiry tiering — a soft Norwegian banner still loses to a visible Apply button, and no new scan sources or filters were added.
+
+
+## [1.271.10] — 2026-11-12
+
+### Düzeltildi
+- **Added** script-rendered JD rescue for evaluate/auto-pipeline: JSON-LD `JobPosting` and embedded-JD extraction (`jd-parse.mjs`), Cloudflare-challenge refusal in liveness, Bokmål ATS headings, and `positioning_band` scoring support.
+
+### Notlar
+- Deliberately NOT changed: the network transport — JD prefetch has no browser/headed fallback; it rides the existing SSRF-safe `safeGet` fetch, whose DNS-pinned transport remains the egress guard.
+
+
+## [1.271.9] — 2026-11-12
+
+### Düzeltildi
+- **Fix**: the oraclecloud scanner now pins the canonical entry host, so scans fetch only genuine Oracle Cloud careers boards — no stray or wrong-tenant oracle hosts — with tests locking the pin (#6635 fork parity).
+
+### Notlar
+- Deliberately NOT changed: how per-company oraclecloud entries are configured in portals.yml — the change only tightens host validation, not scan filters, pagination, or any other provider.
+
+## [1.271.8] — 2026-11-12
+
+### Eklendi
+- **Talentlink** tarama kaynağı (parent #6790, CAR-258) — Lumesse TalentLink kariyer siteleri: kiracının careers kaynağı `*.talentlink.com` ailesi ana makinelerinden otomatik algılanır, `provider: talentlink` ile geçersiz kılınabilir; kayıt **139 → 140 = 135 EN + 5 RU · 135 adaptör**; sayım kapıları yeniden üretildi.
+- **Google tarama kaynağı için `max_pages` seçeneği** (parent PR #6761, CAR-258): sonuçların ilk sayfası ötesinde sayfalama, giriş başına isteğe bağlı.
+
+### Düzeltildi
+- Swarm orkestratörü, sahibi ölü PID olan bayat single-flight kilitlerini devralır (öldürülen bir orkestratör artık sonraki her başlatmayı kilitlemiyor) ve yürütücünün develop istemi kesin Linear sorun kimliğini sabitliyor (yanlış soruna ait bir diff otomatik inceleme RETURN).
+
+### Notlar
+- Bilinçli olarak DEĞİŞTİRİLMEDİ: tarama filtreleme, puanlama, portals.yml veya kullanıcı katmanı yapılandırması. ×18 yerel dil changelog gövdeleri bu sürümde İngilizceyle aynı metni taşıyor — önsözlerdeki çeviri bekliyor notlarıyla kapsanıyor; çeviri taraması sonraki bir çalışma (CAR-269).
+
+## [1.271.7] — 2026-11-11
+
+### Düzeltildi
+- **Added**: the Apple scan source now walks Apple's full careers board instead of only the newest page, so older-but-open roles surface in scans; expanded source tests lock in the new walk.
+
+### Notlar
+- Deliberately NOT changed: scan filtering and dedup — full-board Apple rows still flow through the same title/location filters and dedup keys as every other source.
+
+## [1.271.6] — 2026-11-11
+
+### Düzeltildi
+- **Added** scanner-wave parent-sync: repost detection folds regional title variants, scans re-admit seen postings after a recheck_after_days window, reverse-pipeline writes gain a lock, and HTML entities decode in attribute mode via a new shared entity table.
+
+### Notlar
+- Deliberately NOT changed: scan filtering, scoring, portals.yml, or any user-layer configuration — this wave touches scanner internals and shared decoding only; existing scan history, snapshots and tracker data are untouched.
+
+## [1.271.5] — 2026-11-11
+
+### Eklendi
+- **Tes** tarama kaynağı (parent #6685, CAR-257) — Birleşik Krallık ve uluslararası öğretmenlik işleri (tes.com/jobs): genel tRPC arama uç noktasını gezen panolar geneli `provider: tes` girişi (sayfa başına 50, tarih sırası, kimlik tekrar engelleme), isteğe bağlı `keywords`/`max_pages` giriş anahtarları, SSRF ana makine sabitlemesi + `redirect:'error'`, standart kırpma etiketleri. Kayıt **138 → 139 = 134 EN + 5 RU · 134 adaptör**; sayım kapıları canlı kayıttan yeniden üretildi; help §17 + CONTEXT.md sayıları ×19 güncellendi.
+
+### Düzeltildi
+- **cryptocurrencyjobs** (parent #6746, CAR-257): akışın tek cümlelik tanıtım şablonu artık açıklama benzeri metin olarak gönderilmiyor — en-scanner içerik filtresi `description ?? snippet` okuduğundan tanıtım metni, `content_filter.positive` ayarlı bir kullanıcı için panodaki TÜM ilanları düşürüyordu.
+- **Üç tarama kaynağı** (CAR-265): startup-jobs artık tanıtım listesinde durmuyor, hackernews paylaşılan HTTP bağlamı üzerinden istek atıyor, platsbanken ise sessizce erken bitmek yerine kırpılmış panoları raporluyor.
+- **Swarm altyapısı** (sürüm araçları): yürütücünün develop istemi artık kesin Linear sorun kimliğini sabitliyor (yanlış soruna ait bir diff otomatik inceleme RETURN — CAR-258 canlı regresyonu) ve orkestratör, sahibi ölü PID olan bayat bir single-flight kilidini bir sonraki her başlatmayı iptal etmek yerine devralıyor.
+
+### Notlar
+- Bilinçli olarak DEĞİŞTİRİLMEDİ: oraclecloud (#6690) ve apple (#6452) parent düzeltmeleri v1.271.3'ten beri zaten mevcut olarak doğrulandı (parent 298d2282 — fark yok); CAR-265'teki harita/tarama-düzeni test düzenlemeleri yalnızca test kapsamı; CAR-258/262/263/264/266/267/268 sonraki swarm döngüleri için sıraya alındı.
+
+## [1.271.4] — 2026-11-10
+
+### Düzeltildi
+- **CodeQL alert wave closed at source (6 alerts)**: 2 high file-system-race patterns removed by review (`tests/robots-check.test.mjs` unused origin+import, `tests/sources-turbohire.test.mjs` unused import), `GET /api/pipeline` now rate-limited, a provably-true conjunct dropped in adp-workforcenow, URL-substring assertions switched to anchored regexes in posting-close tests.
+
+### Notlar
+- Deliberately NOT changed: product behavior — every fix is lint/security-hygiene; tests 8126 unchanged.
+
+
+## [1.271.3] — 2026-11-10
+
+### Düzeltildi
+- **Parent-sync wave (career-ops @ 298d2282): 3 new scan providers — TurboHire, ADP Recruiting Management (myjobs), generic sitemap boards (#6712, #6678, #6631)** — registry 135 → 138 (133 EN + 5 RU): sources + adapters + CI-isolated suites; count gates regenerated from the live registry.
+- **Provider-fix wave:** jobicy walks the whole feed with geo/industry/tag filters (#6612); workday reads the true board size ignoring a slice's own applied facets (#6672); adp-workforcenow propagates careers_url lang (#6679); applicantpro reads the close day from the tenant's validThrough shape (#6716); mokahr reads tenants the old robots.txt rule skipped (#6726); computrabajo sends the newest-first sort on every path (#6739); apple keeps the country on a location (#6452); dover/oraclecloud/platsbanken diff-level parity.
+- **Scanner wave:** partly-read boards report `partial` instead of `reachable` (#6636); boards failed on a transient error retry once after the sweep (#6675); a posting's close date is kept and shown in the pipeline (#6597); uppercase ISO codes match case-sensitively in location lists (#6616); robots-check ported with its suite.
+
+### Notlar
+- Deliberately NOT changed: /api/pipeline payload; the telegram providers (ADR-0002 fork divergences defended — Unicode LOCATIONISH_RE kept, telegram.mjs kept despite upstream deletion); community-asks / update-system / robots-policy rule 6 (parent-side, no web-ui counterpart).
+
+
+
+
+## [1.271.2] — 2026-11-08
+
+### Düzeltildi
+- **/api/map/jobs'un pipeline bölümü en yeni 1000 satırla sınırlandı (CAR-250)** — v1.271.1'deki tracker slim'i ~300 KB kaldırdı ama düzeltme sonrası probe hâlâ 4.4 MB ölçüyordu: gerçek ağırlık uzun ömürlü bir pipeline.md — satırlarının tamamı `parsePipelineRows` üzerinden payload'a akıyor (prod boyutunda bir dosya binlerce bayat satır biriktiriyor). Pipeline bölümü artık varsayılan olarak en yeni 1000 satırı gönderiyor (en taze gelen kutusu — scanner sona ekler), gerçek sayıyı `pipelineTotal` içinde bildiriyor, `?pipeline=all` ise her satırı geri getiriyor. Satır başına `titleFit` hesabı artık yalnızca gönderilen bölüm üzerinde çalışıyor.
+
+### Notlar
+- Harita istemcisi pinleri çiziyor ve getirilen liste içinde arıyor, dolayısıyla kullanışlı küme yakın gelen kutusudur; pipeline GÖRÜNÜMÜ (`#/pipeline`) tam geçmişle çalışma yüzeyidir ve bilinçli olarak DEĞİŞTİRİLMEDİ.
+- Bayat bir pipeline'ı boşaltmak operatör eylemi olmaya devam ediyor (pipeline v2'nin toplu discard'ı); sınır, uygulama tarafındaki korumadır — bir veri değişikliği DEĞİLDİR.
+
+## [1.271.1] — 2026-11-07
+
+### Düzeltildi
+- **/api/map/jobs varsayılan olarak slim (CAR-249)** — bu uç nokta prod'daki en ağır sayfa yüklemeydi (perf probe'un ölçtüğü 4.6 MB): ayrıştırılan tracker satırları, harita görünümünün hiç okumadığı uzun Notes hücreleri ve ham markdown Report/PDF sütunları taşıyordu. Payload artık her tracker satırını haritanın tükettiği 11 alana projekte ediyor (num/company/role/status/score/scoreNum/url/href/location/workplace/reportPath — notlar, projeksiyondan önce sunucu tarafında `workplace` içine katlanıyor); `?full=1`, ihtiyaç duyan her tüketici için ayrıştırılmış tüm sütunları geri getiriyor. Pipeline satırları zaten slimdi ve değişmedi.
+
+### Notlar
+- Bilinçli olarak DEĞİŞTİRİLMEDİ: /api/pipeline (1.2 MB) — satırları pipeline gelen kutusu görünümünün çalışma kümesidir ve eksiksiz tüketilir; orada slim projeksiyon ayrı bir karardır.
+
+## [1.271.0] — 2026-11-07
+
+### Eklendi
+
+- **Kariyer görevleri kanbanı (`#/tasks`, Gelişim grubu)** — başvuru takipçisinin yanında kişisel bir görev panosu, flow tarzı kanban biçiminde: canlı sayaçlarla üç sütun (Backlog / Devam Ediyor / Tamamlandı), kartlar öncelik noktası (yüksek/normal/düşük) ve en fazla 8 etiket çipi taşır; sütunlar arası SÜRÜKLEME durum değişikliğidir (tek kanonik `PUT /api/tasks/:id`, iyimser — hata durumunda geri alma + toast); odaklanmış kartta klavye (←/→ taşır, Enter modalı açar); 900px altı mobilde kart başına durum select'i ile taşıma; her sütundaki «+» doğrudan o sütuna oluşturur; ayrıntı modalı başlık/notlar/öncelik/etiketleri düzenler ve onay arkasında siler; her şey anında `data/career-tasks.json` dosyasına kalıcılaşır (kullanıcı katmanı, `withFileLock` + atomik yazma, tüm mutasyonlar rate-limitli). 24 i18n anahtarı ×19; yardım §27 bir «Kariyer görevleri panosu» bölümü kazandı ×19 (H3 131 → 132); README ×19 panoyu belgeliyor.
+
+### Düzeltildi
+
+- **CodeQL dalga 22** — HireHive suitindeki çapasız assertion regex'i düz bir `includes` kontrolüne dönüştü; Avature'daki ölü `if (absolute)` sarmalayıcısı (göreli dalın her yolu ya çözülür ya devam eder) açıldı; kullanılmayan `existsSync` içe aktarımı (auto-pipeline) ve kullanılmayan `entryUrl` yardımcısı (aldi-nord) kaldırıldı; rapor/jd arşiv yazıları (#777/#778/#779/#755) ebeveynin ZORUNLU arşivleme tasarımı olarak belgelendi — temizlenmiş + boyut sınırlı içerik, deterministik yollar (merge sonrası gerekçeyle reddedildi).
+- **README banner zinciri** — EN lead v1.269.2'de takılı kalmıştı (×18 ayna günceldi); şimdi gerçek önceki zinciriyle birlikte sürüm lead'ine döndürüldü.
+- **Prod gecikme gözlemlenebilirliği** — remote-qa bir `perf` dispatch'i kazanıyor: `scripts/remote-qa/perf-probe.mjs` (sıcak uç nokta başına 5 ölçümlü tur, TTFB/total/bytes medyanları, >2000 ms SLOW uç noktada exit 1) auth sırlarının yaşadığı üretim ortamından çalışıyor.
+
+### Notlar
+
+- Görev panosu, takipçinin hunisine dokunmadan geliyor — iki pano, iki veri kümesi: başvurular kanonik kalır (`data/applications.md`), kişisel görevler `data/career-tasks.json` dosyasında yaşar; hiçbiri diğerine yazmaz.
+- Pano SADECE kendi deposunu okur ve yazar; LLM çağrısı yok, taramayla eşleşme yok.
+
+## [1.270.0] — 2026-11-07
+
+### Eklendi
+
+- **Altı yeni tarama kaynağı (kayıt 135 = 130 EN + 5 RU · 130 adapters)** — **ALDI Nord** (tek şirket sağlayıcısı, tenant başına detay sayfaları, eksiksiz durma-nedeni mekanizması), **HiBob** (tenant panoları `<tenant>.careers.hibob.com`, tek iş ilanı API isteği), **HireHive** (`<tenant>.hirehive.com` v2 iş API'si; sonraki sayfa hataları ev sözleşmesine göre kısmi sonuçları korur), **Factorial** (factorial alan adı ailesindeki tenant kariyer siteleri, CSP'den türetilen izin listesi, alan adları arası tenant eşleştirme), **Polymer** (careers-API yürüyüşü; RAW uzunlukta durma + kapsayan sayaç güvencesi — demo tenant'ın yalan söyleyen `total`'ı gerçek bir panoyu bitiremesin), **Remote** (apply.remote.com'un kendi ATS'i; `closed`/başvuru-almıyor satırları düşerken hiç görülmemiş durumlar asla düşmez — ve bölge kodları hem saklanır hem de açılarak yazılır ki iki sözcük dağarcığından herhangi biri konum filtresiyle eşleşsin).
+- **Tarayıcı panoları bütün olarak okuyor**: Consider, kataloğunun tamamını panonun kendi `meta.sequence`'i üzerinden sayfa başına yeniden deneme ve sert tavan uyarısıyla geziyor (~10 ilanlık ilk sayfa taramanın tamamıydı); yalnızca-ülke konum filtresi artık dünya çapında etiketleri kabul ediyor (`worldwide`, `remote (worldwide)`), şehir listesini genişletmeden; bir portals.yml girdisi `timeout_ms` ile istek zaman aşımını yükseltebilir; `CAREER_OPS_HTTP_TIMEOUT_MS` istek başına okunuyor, yani `.env`'de açılıştan sonra ayarlamak çalışıyor; tarama eşzamanlılığı yapılandırılabilir (`CAREER_OPS_SCAN_CONCURRENCY` / `CAREER_OPS_SCAN_HOST_CONCURRENCY`, varsayılanlar değişmedi 32/10).
+- **Telegram strict kaynağı gerçek dünya ayrıştırmayı öğreniyor** — Habr Career ilan bağlantıları (yalnızca `/vacancies/<id>` bir ilandır; profiller, listeler ve aramalar reddeder), dört konumsal işveren biçimi (`Employer ищет …`, `Title в Employer`, ikinci satırda `Employer is a …`, maaştan sonra işveren) rol/sektör/departman/biçim/kişi/yer yakalamaları için reddetme kurallarıyla ve müşteriyi gizleyen ajans ifadesi («название компании-заказчика не раскрыто») gönderiyi eler.
+- **İş tanımları altı panoda daha içerik filtresine ulaşıyor** — RemoteOK, Remotive, We Work Remotely, Working Nomads, Jobspresso (tam gönderi, WordPress alıntısı değil) ve Arbeitnow artık tanım taşıyor; NoDesk başlıkları iki kez kaçırılmış ampersand'ı çözüyor; Jobicy bir satırı boş ilan etmeden önce HTML varlıklarını çözüyor.
+
+### Düzeltildi
+
+- **Avature** sorgu-tarzı `/JobDetail?jobId=` bağlantılarını ve `article` sınıfı ilk olmayan kartları kabul ediyor (Deloitte USI); **Arbeitsagentur** eğik çizgi içeren referans numaralarını baştan sona çalışır tutuyor (giden URL iki kez kodluyor, liveness halkası bir kez çözüyor ve gerçek refnr ile karşılaştırıyor); **Getro**, `getro_max_pages` bir panoyu erken kestiğinde uyarıyor — pano gerçekten bittiğinde sessiz kalıyor.
+- **Katkı listesi** — goldbillka ×19 README'ye katıldı, ta/vi avatar kartlarını kazandı, sürüm rozetleri güncellendi.
+
+### Notlar
+
+- Parent'ın eklediği pano-gövde-tavan yedeklerinin web-ui karşılığı yok: bu tarayıcının taşıması gövde boyutu tavanına sahip değil (okumalar istek bütçesiyle sınırlı, asla boyut hatasıyla değil) — belgelenmiş no-port.
+- verify-portals sondaj zaman aşımı düzeltmesi bir no-port: health yüzeyi `careers_url` sayfalarını yokluyor, ATS pano API'lerini değil.
+- Telegram strict, Unicode sınır `LOCATIONISH_RE`'sini koruyor — fork sapması sağlam.
+
+## [1.269.2] — 2026-11-07
+
+### Düzeltildi
+
+- **Eşzamanlı rapor kayıtları artık birbirini ezmüyor (inceleme takibi)** — rapor kaydı `server/lib/report-save.mjs::saveReportExclusive` içine taşındı: İLK deneme ve epoch-sonekli dedup yolu İKİSİ de çekirdek düzeyinde dışlayıcı (`wx`); aynı slug'ı kaydeden iki eşzamanlı pipeline her biri kendi dosyasını ve kendi adını geri alıyor (eski fallback yazımı düz bir `w` idi ve epoch-sonekli bir raporu ezebilirdi). Yarış sözleşmesi artık DAVRANIŞSAL olarak kanıtlanıyor (taze yazım / asla-ezmez / farklı slug'lar / 512 KB sınırı) — kaynak dizelerini çakmak yerine.
+- **Manuel rapor kayıt rotası check-then-write penceresini kapatıyor** — `overwrite` olmadan `POST /api/reports` artık dışlayıcı yazıyor (`wx`) ve yarı yolda beliren bir slug üzerinde aynı 409'u veriyor; anlam değişmedi (suite yeşil).
+- **README banner zinciri** — EN README'deki «Latest release» bloğu hâlâ v1.268.0 duyuruyordu (×18 ayna günceldi; EN hakikat kaynağı v1.269.0/1 fan-out'unda gözden kaçmıştı). Artık banner geleneğine göre v1.269.1 başta + v1.269.0 önceki.
+
+### Notlar
+
+- `jds/` yakalama yazımı DEĞİŞMİYOR: epoch-sonekli adı yapısal olarak çarpışmasız, sanitize+sınır içerik sözleşmesi (CodeQL #755) ise çoktan v1.268.1'de inmişti.
+- Test sayısı 7699 → **7704** (+5: davranışsal rapor kayıt suite'i).
+
+## [1.269.1] — 2026-11-07
+
+### Eklendi
+
+- **Help ×19: kanban hunisi + ayrıntılı istatistikler** — v1.269.0'un her iki özelliği artık her yardım paketinde belgelendi (§11 Tracker «Kanban huni panosu»: Tablo/Huni düğmesi, iyimser sürükleme + revert, klavye, not/mülakat modalı; §26 Statistics «Ayrıntılı istatistikler»: para birimi seçici, dönem pencereleri, arama + AND facetleri, dört grafik, drill-down); H3 eşitlik kapısı 129 → **131**.
+- **Canlı doğrulama (CAR-239)** — evaluate-locale-parity + evaluate-repeatability gerçek korpus/sağlayıcıya (openrouter/deepseek-v3.2) karşı CANLI koşuyor: 19 locale'ye yayılan sapma **0.0** (kapı ≤ 0.5), locale içi tekrar sapması **0.0 ×3** (kapı ≤ 0.2), puanlama önbelleği isabeti 27/28 çağrı, ~34k önbelleklenmiş token, sıcakta ≈$0.006/eval. Sayılar: docs/sdd/specs/2026-11-07-live-eval-numbers.md.
+
+### Düzeltildi
+
+- **Prod gecikme kuyruğu (CAR-236)** — SPA artık her gezinmede her tracker satırını göndermiyor: mount başına TEK paylaşılan tracker okuması (tracker/pipeline/stats her biri 2–3 çağrı yapıyordu), tablo sunucu tarafında sayfalanıyor (`?page&pageSize=200&status` — 250 ekili satır: sayfa 1 = 200, sayfa 2 = 50), huni panosu mount başına TEK tüm-satırlar okumasını koruyor, huni/aşama sayıları sunucunun tüm-geçmiş `funnel` yüküne biniyor.
+- **tracker-v2 Playwright yeniden etiketleme** — suite CAR-237 öncesindeki «Kanban» sekme etiketine çakılıydı; gönderilen «Воронка/Funnel» sözleşmesine güncellendi.
+
+### Notlar
+
+- Tracker tablosunun metin/puan/commute filtreleri geçerli sayfa İÇİNDE istemci tarafında kalıyor (kapsam değişmedi); tüm-geçmiş sayıları sunucunun `funnel` yükünden geliyor.
+- Yardım paketlerinin H3 kapıları yükseltildi (129 → 131) — sayı çakılı sözleşmedir, yumuşak bir hedef değil.
+
+## [1.269.0] — 2026-11-06
+
+### Eklendi
+
+- **Kanban huni panosu (CAR-237)** — `#/tracker` bir «Воронка» görünümü kazanır: sütunlar = kanonik durumlar, kartlar sütunlar arasında sürüklenir (HTML5 DnD + klavye ←/→ + mobilde durum select'i), her hamle kanonik bir `POST /api/tracker/status`'tır; kart başına modal notları ve mülakat saatini saklar (Notes hücresine yazılır). Mekanizma Fighter90/flow'dan araştırıldı (iyimser hamle + revert, drop çerçevesi, keyboard-first). Tablo görünümü ikinci sekme olarak kalır.
+- **Ayrıntılı istatistikler (CAR-247)** — `#/stats` üzerindeki «Детали» sekmesi: görüntüleme para birimi seçici (USD→EUR/RUB/GBP/CNY dönüşümü her sayı ve grafik ekseni tarafından dikkate alınır), dönem seçici (ay/çeyrek/yıl/tümü), metin arama + AND ile birleştirilebilir facet çipleri (ülke/durum/kaynak, sayaçlarla), dört grafik (ülkeye göre maaş min–med–max, durum hunisi, aylık dinamikler, en çok yer alan şirketler), raporlara sıralanabilir drill-down.
+- **Rapor derinliği geri getirildi (CAR-245)** — ≤5 cümlelik render tavanı çapalı bir tabanla değiştirildi (blok başına ≥3 maddi bullet, 1500–2500 kelime); sunucu her kaydedilen rapora `## Job Description (archived verbatim)` bölümünü ekler (ebeveyn sözleşmesi); 2500 karakterin altında ince-gövde uyarısı tetiklenir.
+- **cvstart.org hero videosu** — landing'in hero'su sessize alınmış döngüsel bir video alt katmanı taşır (aixle tarzı sürü), karanlık katman mevcut paletin içine eriyerek karışır (yeni ton yok), fade-in + scroll-reveal animasyonları, mobil/reduced-motion'da statik poster'e düşüş.
+- **Perf sondası** — `scripts/remote-qa/perf-probe.mjs` (TTFB/total/bytes × 8 sıcak yol, endpoint başına karar).
+
+### Düzeltildi
+
+- **Prod sayfa gecikmesi (CAR-236)** — sıcak okuma yollarında mtime anahtarlı önbellekler: map/jobs indeksi artık her JD yakalamasını bütünüyle okumuyor (1.5 KB başlar, dizin stat memo'su), tracker parse'ı dosya sürümüne göre önbellekleniyor (navigasyon başına 2–4× → 1), rapor dosyası çözümlemesi memoize edildi, `/api/dashboard` slim rapor biçimini okuyor; `/api/reports?fields=slim` kullanılabilir.
+- **check-dist 2×h1** — EN master'ın `# Changelog` H1'i README tarzı lead'in altında duruyor ve site aynasının 1. sayfasına sızdı (lead öne eklendiğinden beri kendi h1'inin yanında ikinci bir `<h1>`); çiftlenen başlık satırı ayna bileşimi sırasında atılıyor.
+- **Yarışsız rapor oluşturma (CodeQL #752)** — auto-pipeline'ın rapor kaydı münhasır `wx` bayrağını kullanıyor: koşut bir pipeline artık existsSync-then-write TOCTOU'sunu sokamaz; EEXIST epoch-sonekli dedup yoluna düşer.
+- **CodeQL süpürme kuyruğu** — jds/ ve rapor yazımları ebeveynin REQUIRED arşivleme tasarımı olarak belgelendi (sanitleştirilmiş + boyutla sınırlı içerik, deterministik epoch-sonekli yollar); not düzeyindeki kullanılmayan değişkenler temizlendi.
+
+### Notlar
+
+- Kanban hunisi, tablo görünümü varsayılan-öncelikli alternatif olarak bozulmadan çıkıyor — yeni «Воронка | Таблица» düğmesiyle geçilir (kalıcı).
+- Ayrıntılı istatistikler mevcut uç noktaların üzerinde istemci tarafında toplanır (yeni rota yok); bilinmeyen görüntüleme para birimleri USD'ye düşer.
+- Geçiş runner'ları (v1.268.1) dry-run varsayılanı olarak kalıyor — apply sahibin eylemi olarak kalır.
 
 ## [1.268.1] — 2026-11-06
 

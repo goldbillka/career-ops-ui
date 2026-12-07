@@ -1,9 +1,9 @@
 /**
  * eval-scoring.mjs — the v1.268.0 two-step evaluation contract (CAR-229/231),
- * made DETERMINISTIC in v1.268.1 (CAR-239).
+ * made DETERMINISTIC in v1.268.1 (CAR-239), re-DEEPENED by CAR-245.
  *
  * The 2026-11-05 prod acceptance gate failed the two-step contract's promise:
- * one synthetic JD × 19 locales scored 2.5–4.0 (spread 1.5; gate ≤ 0.5), and
+ * one synthetic JD × 18 locales scored 2.5–4.0 (spread 1.5; gate ≤ 0.5), and
  * repeating the SAME locale drifted too (en 3.2→3.0, ru 3.2→2.5). Root cause:
  * the scoring step was still a creative measurement — temperature 0.1, no
  * seed, and the model itself wrote the global score as a free 0–5 decimal.
@@ -22,10 +22,18 @@
  *   3. The scoring step runs at temperature 0 with a fixed seed where the
  *      provider accepts one, and self-consistency (median of N parallel
  *      samples) where it does not — see eval-two-step.mjs.
- *   4. The scoring INPUT is byte-identical across all 19 locales — the JD
+ *   4. The scoring INPUT is byte-identical across all 18 locales — the JD
  *      fence tag is derived from sha256(jd) (was Math.random, which also
  *      made the scoring input non-reproducible byte-for-byte), so the cache
  *      key in scoring-cache.mjs can be locale-independent.
+ *
+ * CAR-245 (2026-11-05 report-length analysis, this file implements (c)):
+ * the render prompt's ≤5-sentence cap (the root cause of the 1.6–4 k-char
+ * prod reports) is replaced by an anchored depth floor; assembleReport
+ * appends the sanitized JD as the `## Job Description (archived verbatim)`
+ * section (#2789); EVAL_MIN_BODY_CHARS drives the thin-body warning in
+ * eval-two-step.mjs. The scoring rubric and the scoring stable header are
+ * UNTOUCHED — CAR-239 determinism and the scoring cache keys are unaffected.
  *
  * Cache parity (CAR-111): the shared instruction header is byte-identical
  * across locales AND across both steps, so the provider's prefix cache pays
@@ -102,7 +110,9 @@ Block anchors:
 Weights: blocks A–F carry weight 1 each; G carries weight 0. The global score is their weighted mean rounded to one decimal (half up), computed by the SERVER.
 
 Output ONLY a JSON object — no markdown fence, no prose before or after, no trailing commentary. Every "score" value MUST be an INTEGER from 1 to 5 — never a decimal, never 0, never 6:
-{"company":"<company name or Unknown>","role":"<role title>","archetype":"<detected archetype>","legitimacy":"High Confidence|Proceed with Caution|Suspicious","blocks":{"A":{"score":<1-5 integer>,"summary":"<one English sentence>"},"B":{...},"C":{...},"D":{...},"E":{...},"F":{...},"G":{...}}}
+{"company":"<company name or Unknown>","role":"<role title>","archetype":"<detected archetype>","legitimacy":"High Confidence|Proceed with Caution|Suspicious","blocks":{"A":{"score":<1-5 integer>,"summary":"<one English sentence>"},"B":{...},"C":{...},"D":{...},"E":{...},"F":{...},"G":{...}},"positioning_band":"challenge|target|safety_net|out_of_scope|unknown","positioning_band_reason":"<one English sentence naming the evidence>","positioning_band_evidence":{"role_family":"supported|partial|unknown","seniority":"supported|partial|unknown","required_experience":"supported|partial|unknown","scope":"supported|partial|unknown"}}
+
+positioning_band (optional context, CAR-262): a positioning label that sits BESIDE the score and NEVER changes it — it answers whether the role is a stretch, the candidate's current target band, or a deliberate fallback, which a score alone cannot say. Values: "challenge" (aligned target family, about one level or scope band above the candidate's current natural level, with explicit stretch gaps), "target" (aligned and within the candidate's current band), "safety_net" (about one band below, still aligned with the candidate's goals and acceptable constraints), "out_of_scope" (not in a target career path; an easy role is NOT automatically a safety net), "unknown" (not enough JD or profile evidence to classify honestly — use unknown rather than guessing). Decide it only after the full JD has been evaluated, from these inputs in order: (1) target archetype and role-family alignment from the candidate's profile (role_family), (2) required experience and qualifications from the whole JD, with required versus preferred gaps (required_experience), (3) responsibilities, ownership, decision scope and team or client scope (scope); "seniority" in positioning_band_evidence records the resulting level band judged from (2) and (3). NEVER classify from the title alone, and never infer missing experience or scope evidence. It is report context only: it never triggers an application, a tracker status, or a score change.
 
 `;
 
@@ -113,15 +123,44 @@ Output ONLY a JSON object — no markdown fence, no prose before or after, no tr
  */
 export const EVAL_SCORING_STABLE_HEADER = EVAL_SHARED_INSTRUCTIONS + SCORING_INSTRUCTIONS;
 
-/** The render step's EN instructions (after the shared header). Locale-neutral bytes. */
+/** The render step's EN instructions (after the shared header). Locale-neutral bytes.
+ *
+ * CAR-245 — the v1.268.0 contract capped every block at ≤5 sentences, which
+ * compressed prod reports to 1.6–4 k chars (the 2026-11-05 analysis doc). The
+ * cap is replaced by an anchored FLOOR: at least 3 substantive bullets per
+ * block covering different aspects of the JD evidence, 1500–2500 words for
+ * the whole body. The floor is anchored («name the requirement, the CV
+ * evidence, the risk») so the model cannot satisfy it with padding — and the
+ * 'seven sections only' framing stays, because it is what keeps the machine
+ * surface locale-stable (the JD archive is the server's job, not the render's).
+ */
 const RENDER_INSTRUCTIONS = `You will now RENDER an evaluation report body in a target language from a structured scoring you are given. This is translation and elaboration only — it is NOT a re-judgement:
   • Write EXACTLY seven sections, one per block, in the order A)–G) given in the scoring JSON. Each heading is \`## X) <translated title>\` with the LATIN capital — never your alphabet's numbering.
   • Copy every number from the scoring JSON VERBATIM — never invent, round, average or "adjust" a score.
-  • Elaborate each block to at most 5 sentences of grounded prose in the target language, based on the block's summary and the documents.
+  • Elaborate EVERY block to AT LEAST 3 substantive bullets of grounded prose in the target language (markdown \`-\` items or short grounded paragraphs), each covering a DIFFERENT aspect of the JD evidence: the concrete requirement, the CV evidence that meets or misses it, and the risk. Ground every claim in the documents; never pad, never fabricate.
+  • Depth target: 1500–2500 words across the seven blocks — a thorough senior recruiter's read, not a summary. Block B (Match with CV) and Block E (Customization Plan) each name specific cv.md bullets by content.
   • Do NOT write a report title, do NOT write Date/Score/URL/Legitimacy header lines, do NOT write any SCORE_SUMMARY block or yaml block — the server adds those.
   • Output only the seven \`## \` sections, nothing before or after.
 
 `;
+
+/**
+ * CAR-245 — the render-depth floor. A rendered A–G body under this many
+ * characters is a WARNING ('report depth below target — blocks too thin'),
+ * never a rejection — the same channel as the truncation warnings.
+ */
+export const EVAL_MIN_BODY_CHARS = 2500;
+
+/**
+ * CAR-245 — the parent's #2789 JD-archival contract (AGENTS.md: every report
+ * MUST carry the JD verbatim or a jds/ capture). assembleReport appends the
+ * sanitized JD it already holds as a deterministic server-side section — the
+ * model cannot truncate, paraphrase or forget it. Heading + bound mirror the
+ * parent's lib/jd-archive-section.mjs writer, so its check-jd-archive.mjs
+ * reader validates web-ui reports unchanged.
+ */
+export const JD_ARCHIVE_HEADING = '## Job Description (archived verbatim)';
+export const JD_ARCHIVE_MAX_CHARS = 60_000;
 
 /**
  * Deterministic JD fence tag (CAR-239): sha256-derived, so the same JD
@@ -169,7 +208,7 @@ function localeLabel(lang) {
   const names = {
     en: 'English', es: 'Spanish', 'pt-BR': 'Brazilian Portuguese', ko: 'Korean',
     ja: 'Japanese', ru: 'Russian', 'zh-CN': 'Simplified Chinese', 'zh-TW': 'Traditional Chinese',
-    fr: 'French', pl: 'Polish', uk: 'Ukrainian', da: 'Danish', ar: 'Arabic',
+    fr: 'French', pl: 'Polish', da: 'Danish', ar: 'Arabic',
     de: 'German', it: 'Italian', tr: 'Turkish', hi: 'Hindi', ta: 'Tamil', vi: 'Vietnamese',
   };
   return names[base] || names[lang] || 'English';
@@ -272,11 +311,29 @@ export function normalizeScoring(raw) {
     || (/suspicious|phish|scam|fake|fraud/.test(legitimacyRaw) ? 'Suspicious'
       : /caution|medium|uncertain|warn/.test(legitimacyRaw) ? 'Proceed with Caution'
       : 'High Confidence');
+  // CAR-262 (#6789) — the optional positioning band beside the score. The enum
+  // is closed and anything unreadable falls to 'unknown' (never a guess); the
+  // band never changes the score — it rides beside it in the report surface.
+  const BAND_VALUES = ['challenge', 'target', 'safety_net', 'out_of_scope', 'unknown'];
+  const bandRaw = String(raw.positioning_band ?? '').toLowerCase().trim();
+  const positioningBand = BAND_VALUES.includes(bandRaw) ? bandRaw : 'unknown';
+  const positioningBandReason = String(raw.positioning_band_reason ?? '').replace(/\s+/g, ' ').trim().slice(0, 240);
+  const EV_VALUES = ['supported', 'partial', 'unknown'];
+  const evRaw = raw.positioning_band_evidence && typeof raw.positioning_band_evidence === 'object' && !Array.isArray(raw.positioning_band_evidence)
+    ? raw.positioning_band_evidence
+    : {};
+  const positioningBandEvidence = Object.fromEntries(['role_family', 'seniority', 'required_experience', 'scope'].map((k) => {
+    const v = String(evRaw[k] ?? '').toLowerCase().trim();
+    return [k, EV_VALUES.includes(v) ? v : 'unknown'];
+  }));
   return {
     company: clean(raw.company) || 'Unknown',
     role: clean(raw.role) || 'Unknown',
     archetype: clean(raw.archetype) || 'Unknown',
     legitimacy,
+    positioningBand,
+    positioningBandReason,
+    positioningBandEvidence,
     score: computeFinalScore(blocks),
     blocks,
   };
@@ -295,14 +352,26 @@ export function missingBlocks(body) {
  * different number in prose cannot move the canonical values — they are not
  * in its control (CAR-229 acceptance), and the header score itself is now a
  * server-side derivation from the sub-scores (CAR-239).
+ *
+ * CAR-245 — `jdArchive` (the sanitized posting text the caller already
+ * holds) is appended as the `## Job Description (archived verbatim)` section
+ * AFTER the yaml block: the parent's #2789 contract restored with zero model
+ * variance. Omitting the opt (or passing an empty/whitespace JD) appends
+ * nothing — direct assemble callers keep the pre-CAR-245 byte shape.
  */
-export function assembleReport({ scoring, body, today, url, pdf, salary, location }) {
+export function assembleReport({ scoring, body, today, url, pdf, salary, location, jdArchive }) {
   const s = scoring;
+  // CAR-262 (#6789) — the optional positioning band beside the score. Objects
+  // normalized by normalizeScoring() always carry it (unknown included);
+  // hand-made scoring objects without the field keep the exact prior bytes.
+  const hasBand = typeof s.positioningBand === 'string' && s.positioningBand;
+  const bandReason = hasBand && s.positioningBandReason ? s.positioningBandReason : '';
   const header = [
     `# Evaluation: ${s.company} — ${s.role}`,
     '',
     `**Date:** ${today}`,
     `**Score:** ${s.score}/5`,
+    ...(hasBand ? [`**Positioning band:** ${s.positioningBand}${bandReason ? ` — ${bandReason}` : ''}`] : []),
     `**URL:** ${url || '—'}`,
     `**PDF:** ${pdf || '❌'}`,
     `**Legitimacy:** ${s.legitimacy}`,
@@ -313,6 +382,10 @@ export function assembleReport({ scoring, body, today, url, pdf, salary, locatio
     `COMPANY: ${s.company}`,
     `ROLE: ${s.role}`,
     `SCORE: ${s.score}`,
+    ...(hasBand ? [
+      `POSITIONING_BAND: ${s.positioningBand}`,
+      ...(bandReason ? [`POSITIONING_BAND_REASON: ${bandReason}`] : []),
+    ] : []),
     `ARCHETYPE: ${s.archetype}`,
     `LEGITIMACY: ${s.legitimacy}`,
     '---END_SUMMARY---',
@@ -325,12 +398,23 @@ export function assembleReport({ scoring, body, today, url, pdf, salary, locatio
     'status: Evaluated',
     ...(salary ? [`salary: "${String(salary).replace(/"/g, "'")}"`] : []),
     ...(location ? [`location: "${String(location).replace(/"/g, "'")}"`] : []),
+    ...(hasBand ? [
+      `positioning_band: ${s.positioningBand}`,
+      ...(bandReason ? [`positioning_band_reason: "${bandReason.replace(/"/g, "'")}"`] : []),
+      `positioning_band_evidence: {${Object.entries(s.positioningBandEvidence ?? {}).map(([k, v]) => `${k}: ${v}`).join(', ')}}`,
+    ] : []),
     `legitimacy: ${s.legitimacy}`,
     `archetype: ${s.archetype}`,
     `blocks: {${EVAL_BLOCK_LETTERS.map((L) => `${L}: ${s.blocks[L].score}`).join(', ')}}`,
     '```',
   ].join('\n');
-  return `${header}${String(body ?? '').trim()}\n\n${summary}\n\n${yaml}\n`;
+  // CAR-245 — the deterministic JD archive (#2789): verbatim, bounded, last.
+  // An empty/whitespace JD appends nothing (an empty section would only hide
+  // the absence from the parent's check-jd-archive reader).
+  const archive = typeof jdArchive === 'string' && jdArchive.trim()
+    ? `\n${JD_ARCHIVE_HEADING}\n\n${jdArchive.slice(0, JD_ARCHIVE_MAX_CHARS)}\n`
+    : '';
+  return `${header}${String(body ?? '').trim()}\n\n${summary}\n\n${yaml}\n${archive}`;
 }
 
 /**

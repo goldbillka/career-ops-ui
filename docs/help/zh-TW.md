@@ -79,7 +79,7 @@
 | **Archetype** | `config/profile.yml` 中的目標角色畫像。評分量表會依目前作用中的 archetype 對技能匹配加權 — **整份設定中最重要的單一欄位**。 |
 | **Pipeline** | `data/pipeline.md` — 等待評估的 JD URL 收件匣。 |
 | **Tracker** | `data/applications.md` — 所有評估與申請狀態的歷史 GFM 表格。 |
-| **Report** | `reports/<NNN>-<company>-<DATE>.md` — 每個 JD 的完整 A–F 評估,標頭內含 score 與合法性。 |
+| **Report** | `reports/<NNN>-<company>-<DATE>.md` — 每個 JD 的完整 A–G 評估,標頭內含 score 與合法性。 |
 | **Scan history** | `data/scan-history.tsv` — 僅追加日誌;防止跨次掃描重複。 |
 | **Proof points** | 由 `cv.md` 抽出的 STAR+R 證據區塊,重複用於評估、申請答覆、面試準備。 |
 | **JD store** | `jds/jd-<date>-<ts>.txt` — 評估期間原樣保存的職缺描述,供稽核軌跡使用。 |
@@ -283,7 +283,7 @@ JD。輔助器會生成逐步的投遞檢查清單:
 
 ### G. 追蹤與後續跟進(持續進行)
 
-**第 18 步 — 點側邊欄的 `Tracker`**,為這次申請新增一列:公司、
+**第 19 步 — 點側邊欄的 `Tracker`**,為這次申請新增一列:公司、
 角色、score、狀態 `Applied`、連到 report 的連結、連到深度研究
 摘要的連結。日期會自動填入。
 
@@ -929,7 +929,7 @@ v2 結果介面讓所有控制項都找得到:
 **結果篩選** 組之下,`scan.filtersGroup`):
 
 - **自由文字** — 對職稱 / 公司做子字串比對。
-- **Source** 下拉 — 註冊表已知的全部來源(目前 **129**:**124 EN + 5 RU**,預設 **所有來源**)。它從 `GET /api/scan/sources` 即時自動填入,所以剛放入的新 adapter 不需任何應用程式變更就會出現在這裡 —— 清單絕不寫死。
+- **Source** 下拉 — 註冊表已知的全部來源(目前 **140**:**135 EN + 5 RU**,預設 **所有來源**)。它從 `GET /api/scan/sources` 即時自動填入,所以剛放入的新 adapter 不需任何應用程式變更就會出現在這裡 —— 清單絕不寫死。
 - **Remote / Hybrid / Onsite** 下拉。
 - **Country** 下拉 — 一個地理篩選，根據目前結果中偵測到的國家填入，每個國家都帶有其國旗 emoji 和計數(例如 `🇩🇪 Germany (12)`)。選擇一個即可只保留與該國家相關的職缺。偵測會將職缺的自由文字地點(國家名稱/別名 + 約 100 個主要就業市場城市)對應到某個國家；它很保守，絕不臆測，因此地點無法解析的職缺 —— 或純粹的 "Remote" 列表 —— 仍歸在 **All countries** 之下。將其與工作型態下拉框結合，即可同時找到與國家綁定的職缺*和*遠端職缺。
 - **Posted within** 下拉 — 一個用戶端的時效篩選(Last 24 hours / 7 days / 30 days)。`pubDate` 較舊的列會被隱藏;**沒有列出日期的列會通過**(缺少資料不會被懲罰)。
@@ -1093,7 +1093,7 @@ markup 之外,所以重新渲染(導覽、快速加入流程)不會吞掉一個�
 ## 9. 評估(`#/evaluate`)
 
 針對單一職缺描述,以 `cv.md` 與 `config/profile.yml` 作為依據
-進行評分。回傳按 `modes/oferta.md` 結構化的 A–F 評估與 0–5 score。
+進行評分。回傳按 `modes/oferta.md` 結構化的 A–G 評估與 0–5 score。
 
 ### 輸入
 
@@ -1117,28 +1117,18 @@ markup 之外,所以重新渲染(導覽、快速加入流程)不會吞掉一個�
 3. **手動** — 完全沒有金鑰。頁面會給你一段完整成形的提示,你可以
    貼到 Claude Code、ChatGPT 或任何其他 LLM。
 
-### 輸出段落(正式 career-ops.org A–F)
+### 輸出段落 (A–G — `modes/oferta.md`)
 
-> **v1.15.0 重新對齊。** 區塊字母現在對應到
-> [正式 career-ops.org schema](https://career-ops.org/docs)。
-> v1.15 之前的報告用 A–G(`C=Risks`、`F=Verdict`、`G=Legitimacy`);
-> 我們仍會原樣呈現以維持向後相容,但新報告會以下面的正式語意
-> 輸出 A–F。Score 與 Legitimacy 現在改寫在報告標頭
-> (`score: 4.2/5`、`legitimacy: High|Medium|Low`)。
+> 目前的 `modes/oferta.md` 範本輸出 A–G 七個段落。0–5 分及簡短的職缺真實性狀態在報告標頭，詳細核查在 G。只有評分至少 4.5 時，H 才包含申請表答覆草稿。段落字母不是五個評分維度。舊報告照原樣顯示。
 
-A. **Role Summary** — 3 個項目符號的摘要(風險直接在行內標出)。
-B. **CV Match** — 命中的前 3 個技能 + 缺少的前 3 個。
-C. **Strategy** — 建議:立刻申請 / 先 contacto / 先 deep / 跳過。
-v1.15 之前叫 `Risks`。
-D. **Compensation** — 相對於你的
-`target.comp_total_min_usd`(legacy)或 `compensation.target_range`
-(正式)。
-E. **Personalization** — 應該主打的角度、依 archetype 的框架、
-求職信 / 外聯中應提到的鉤子。v1.15 之前叫 `Application
-Strategy`。
-F. **STAR stories** — 1–3 段可直接貼上的 S-T-A-R 區塊,針對該
-角色客製。v1.15 之前叫 `Verdict`(原始 score);score 現在會
-與 `legitimacy` 一起出現在報告標頭。
+A. **Role Summary**
+B. **Match with CV**
+C. **Level and Strategy**
+D. **Comp and Demand**
+E. **Customization Plan**
+F. **Interview Plan**
+G. **Posting Legitimacy**
+H. **Draft Application Answers**
 
 ### 儲存報告
 
@@ -1227,18 +1217,7 @@ toast。狀態被手工改過或無法識別的列,以及編號為 `N/A` 的回�
 
 **階段分頁看板(v1.131.0)。** 表格上方新增一條**階段分頁列**,讓你逐步走過整個漏斗:一個 **All** 分頁,外加每個規範狀態各一個分頁,每個都顯示即時的全歷史計數 — **包含零計數的階段**,讓完整流水線隨時一目了然。點擊某個階段即可將表格篩選至該階段;再次點擊則回到 **All**。分頁(以及計數對在地化/舊版狀態別名的摺疊)皆來自 `GET /api/tracker/stages`,它讀取伺服器所用的同一份 `templates/states.yml` — 因此分頁集合會自動與父專案的狀態詞彙保持同步,頁面上不存在任何硬編碼清單。搜尋、分數篩選器、可排序欄位,以及每列的報告 / PDF / 合法性功能皆維持不變;啟用標誌後,每列的公司欄會顯示品牌標誌。
 
-**看板檢視(v2)。** 同一個看板也能以拖放 **看板(kanban)** 呈現:
-每個規範狀態一欄(看板標題播報為 *按狀態查看申請*,
-`track.kanbanBoardAria`),每件申請一張卡。把卡片拖到另一欄 —— 或
-聚焦它後按 **移動** —— 變更在寫入任何東西之前**會先預覽**
-(`track.kanbanMoveHint`);確認的移動會在結果日誌記錄一筆並重寫
-`data/applications.md`,卡片也會告訴你這一點(`track.moveJournal`)
-—— 想把狀態改回去,用該列的 **結果** 按鈕。由流水線自行管理的欄
-(以及 `Discarded` —— 其語意只有你能決定)以唯讀呈現
-(`track.kanbanReadOnly`)並拒絕拖放。父專案的結果記錄器不存在時,
-狀態移動會帶著誠實的說明停用(`track.kanbanMovesOff`)。看板載入
-期間顯示與應用其他地方相同的閃爍列,空看板則顯示 **暫無申請**
-(`track.kanbanEmpty`)並指向流水線(`track.emptyBody`)。
+**看板檢視（v1.269.0 重建）。** 拖放看板已成為單一的漏斗檢視 —— 見下文 **看板漏斗板**。舊版帶預覽的看板（看板以 *{{t:track.kanbanBoardAria}}* 播報、移動先預覽後寫入、管線欄唯讀）不再掛載。
 
 狀態白名單由伺服器端強制執行;`POST /api/tracker` 傳入其他值
 會預設為 `Evaluated`。當你在 `/career-ops apply` 結尾確認
@@ -1258,6 +1237,18 @@ toast。狀態被手工改過或無法識別的列,以及編號為 `N/A` 的回�
 | `PDF` | 該列 `generate-pdf.mjs` 成功後變 ✅。 |
 | `Report` | 連到對應 `reports/*.md` 的 markdown 連結。 |
 | `Notes` | 自由文字,上限 200 字元。 |
+
+### 看板漏斗板 (v1.269.0)
+
+追蹤器的看板檢視被重建成一個**看板漏斗**：用表格上方的 **{{t:track.viewTable}} | {{t:kanban.tab}}** 切換器切換 —— 表格仍是預設模式，選擇會按瀏覽器記住。不再是列，而是每個規範階段一欄，**包括空欄**，每欄帶即時計數徽章，整個漏斗一目了然。
+
+**移動卡片。** 把它拖到另一欄 —— 移動會立即透過追蹤器的規範寫入器（applications 鎖下的 `set-status.mjs`）儲存；如果儲存失敗，卡片會帶一則誠實的提示回到原欄。每個規範欄都接受卡片，空欄也一樣；末尾 **{{t:track.kanbanOther}}** 欄（規範詞彙表裡沒有的狀態）中的卡片可以拖到任何規範階段，但該欄本身不是放置目標。
+
+**鍵盤與螢幕閱讀器。** 卡片可聚焦：**←** / **→** 把它移到上一個 / 下一個階段，**Enter** 開啟選單。欄計數在變化時播報，每張卡都帶朗讀標籤（`#{num} {company}, {role} — {stage}`）。
+
+**備註與面試時間。** **Enter**（或 ⋯ 按鈕）開啟 **{{t:kanban.modalTitle}}** 對話框：自由文字 **{{t:kanban.notes}}** 和 **{{t:kanban.interviewAt}}**（日期與時間）。儲存透過規範備註寫入器寫入該列的 Notes 儲存格 —— 狀態本身不變 —— 對話框始終預填最近記錄的值，因為備註是唯增日誌。
+
+**手機上。** 低於 900 px 時看板變成橫向捲動條帶。拖放在平台支援的地方可用，但沒有任何步驟依賴它：卡片選單裡的 **{{t:kanban.status}}** 選擇器無需拖放即可移動任何卡片。
 
 ### 篩選器
 
@@ -1482,7 +1473,7 @@ SPA 的檢查清單是給偏好手動填表、不想啟動 Playwright 的使用�
 **在 `Submitted.` 時的自動更新:**
 
 - 在 `data/applications.md` 中狀態從 `Evaluated → Applied`。
-- 填好的答覆會持續保存在報告的 Section G 供日後參考。
+- 填好的答覆會持續保存在報告的 `## Application Answers` 供日後參考。
 
 **交接給 tracker:**
 
@@ -1711,7 +1702,7 @@ scan 執行、設定變更、mode 執行。
 
 ## 17. 如何新增職位入口網站來源
 
-career-ops-ui 將每個職位網站視為 **adapter** — [`server/lib/sources/<slug>.mjs`](../../server/lib/sources/) 下的單一檔案,知道如何取得並正規化某個站點的結果。目前,`server/lib/sources/` 註冊表內建 **129** 個來源 —— **124 個英文 + 5 個俄文**板塊。英文集合涵蓋主流 ATS(Greenhouse / Ashby / Lever / Workable / SmartRecruiters / Workday)、由明確 `provider:` 選擇的全板塊聚合器(RemoteOK、Remotive、We Work Remotely、NoDesk、Get on Board、Amazon、…),以及從 `careers_url` 主機或明確 `api:` URL 自動偵測的按租戶 ATS(BambooHR、Personio、Recruitee、Teamtailor、Avature、SAP SuccessFactors、…)。**Deel** 招聘平台上的板塊（`jobs.deel.com/<slug>` —— Klarna 等公司發布職位的租戶制板塊）會從 URL 自動偵測，新增一個板塊只需 portals.yml 中的兩行。**完整清單永遠無需在此手動統計 —— 它會從 `server/lib/sources/` 自動探索,並在 `#/scan` 的 Source 下拉選單中即時顯示。** YAML 見 §5,可複製貼上的條目見 `docs/portals-examples.md`。
+career-ops-ui 將每個職位網站視為 **adapter** — [`server/lib/sources/<slug>.mjs`](../../server/lib/sources/) 下的單一檔案,知道如何取得並正規化某個站點的結果。目前,`server/lib/sources/` 註冊表內建 **141** 個來源 —— **136 個英文 + 5 個俄文**板塊。英文集合涵蓋主流 ATS(Greenhouse / Ashby / Lever / Workable / SmartRecruiters / Workday)、由明確 `provider:` 選擇的全板塊聚合器(RemoteOK、Remotive、We Work Remotely、NoDesk、Get on Board、Amazon、…),以及從 `careers_url` 主機或明確 `api:` URL 自動偵測的按租戶 ATS(BambooHR、Personio、Recruitee、Teamtailor、Avature、SAP SuccessFactors、…)。**Deel** 招聘平台上的板塊（`jobs.deel.com/<slug>` —— Klarna 等公司發布職位的租戶制板塊）會從 URL 自動偵測，新增一個板塊只需 portals.yml 中的兩行。**完整清單永遠無需在此手動統計 —— 它會從 `server/lib/sources/` 自動探索,並在 `#/scan` 的 Source 下拉選單中即時顯示。** YAML 見 §5,可複製貼上的條目見 `docs/portals-examples.md`。
 
 > **v1.69.0 (P-14) — 直接放入即自動探索。** 新增第 12 個來源現在只需**純粹的檔案放入**。registry
 > ([`server/lib/sources/registry.mjs`](../../server/lib/sources/registry.mjs))
@@ -1963,11 +1954,11 @@ russian_portals:
 
 ## 19. 將應用在地化為你的語言
 
-介面提供 19 種語言(English、Español、Français、Português、한국어、日本語、Русский、简体中文、繁體中文, Polski, Українська, Dansk, العربية, Deutsch, Italiano, Türkçe, हिन्दी, தமிழ், Tiếng Việt)。畫面上的每個文案都來自翻譯字典,你無需改動應用邏輯即可新增或修正某種語言。
+介面提供 18 種語言(English、Español、Français、Português、한국어、日本語、Русский、简体中文、繁體中文, Polski, Dansk, العربية, Deutsch, Italiano, Türkçe, हिन्दी, தமிழ், Tiếng Việt)。畫面上的每個文案都來自翻譯字典,你無需改動應用邏輯即可新增或修正某種語言。
 
 **翻譯檔案在哪裡。** 自 v1.60.0 起,每種語言都是 `public/js/lib/locales/` 下的獨立檔案 —— `i18n-dict.en.js`、`i18n-dict.es.js`、`i18n-dict.ru.js` 等 —— 一份簡單的 `'鍵': '文案'` 清單。共用的 `i18n-dict.aliases.js` 讓必須保持一致的鍵(側欄標籤與其頁面標題)指向同一筆翻譯。`i18n-dict.js` 在載入時將它們組裝起來,你無需編輯它。
 
-**修正或新增文案。** 開啟你語言的檔案,找到鍵(如 `'nav.scan'`)並修改文案。要新增一個標籤,把同一個鍵與譯文加入**全部 19 個**語言檔案,然後在頁面中用 `t('your.key')` 引用。執行 `npm test` —— 若任何語言缺少該鍵就會失敗,因此不會發布半成品翻譯。
+**修正或新增文案。** 開啟你語言的檔案,找到鍵(如 `'nav.scan'`)並修改文案。要新增一個標籤,把同一個鍵與譯文加入**全部 18 個**語言檔案,然後在頁面中用 `t('your.key')` 引用。執行 `npm test` —— 若任何語言缺少該鍵就會失敗,因此不會發布半成品翻譯。
 
 **新增一種語言。** 把 `i18n-dict.en.js` 複製為 `i18n-dict.<code>.js` 並翻譯每個值,然後在 `i18n.js`(語言清單 + 瀏覽器自動偵測)、`i18n-dict.js` 組裝器中註冊該代碼,並在 `index.html` 增加一行 `<script>`。包含測試快照與說明 / README 配套檔案的完整清單見 `docs/LOCALIZATION.md`。
 
@@ -2158,6 +2149,22 @@ career-ops-ui 的大部分功能都在問「這份工作和我的 CV 匹配嗎�
 
 **目標職位趨勢**頁籤是最初的視圖:按國家/地區列出你目標職位的空缺數量和薪資中位數,匯總自你最近一次掃描,附帶貨幣選擇器和**按目標職位劃分的空缺**概覽。**儲存快照**會記錄當前的匯總資料,讓你能觀察空缺數量隨時間的變化,趨勢線會讀回這些快照。稀疏資料在預期之內並會被標註為僅供參考——它絕不會用捏造的數字來填充。
 
+### 詳細統計 (v1.269.0)
+
+**{{t:statsd.tab}}** 分頁把每件申請和每條掃描到的職缺變成一個可過濾的資料集 —— 以你選擇的貨幣顯示的薪資、四張圖表，以及可排序、可深連到 `#/reports` 的表格。
+
+- **{{t:statsd.currency}}** —— 按文件化的近似匯率做 USD→EUR/RUB/GBP/CNY 換算；所有數字、圖表軸和表格欄都跟隨它（未知貨幣回退到 USD，而不是猜測）。
+
+- **{{t:statsd.period}}** —— 最近一月 / 最近一季 / 最近一年 / 全部時間。沒有可用日期的條目被排除在有限時段之外（誠實，不猜），只在「全部時間」中計數。
+
+- **{{t:statsd.search}}** 與分面晶片 —— 對公司與職位的子字串搜尋，加上帶即時計數的 **{{t:statsd.facet.country}}** / **{{t:statsd.facet.status}}** / **{{t:statsd.facet.source}}** 晶片。晶片可組合：同組內任選其一即可，跨組則須全部符合；**{{t:statsd.reset}}** 全部清除。
+
+- **四張圖表** —— {{t:statsd.chart.salary}}（各國的最小 / 中位 / 最大）、{{t:statsd.chart.funnel}}、{{t:statsd.chart.monthly}} 和 {{t:statsd.chart.companies}}。
+
+- **下鑽** —— KPI 卡片下方按職缺的可排序表格（條目、解析出薪資的條目、國家、公司）；列有報告時，公司儲存格是指向 `#/reports/{slug}` 的真實連結。
+
+顯示貨幣與時段在重新整理之間保持（localStorage 的 `career-ops-ui:statsCurrency` / `career-ops-ui:statsPeriod`）。
+
 ### 累計與薪酬
 
 **累計**分頁(v1.118.0)以唯讀方式中繼兩個零 token 的父專案指令碼: `stats.mjs` — 你的累計追蹤器彙總、累計漏斗比率(回覆 / 面試 / offer)、掃描器總數和入口覆蓋 — 以及 `salary-gap.mjs` — 每份申請的期望 vs 職缺標註 vs 實際薪酬,由報告的 Machine Summary 與 `data/salary-observations.tsv` 彙總。小樣本會標註為僅供參考;沒有父專案時分頁會顯示誠實的提示。
@@ -2181,6 +2188,17 @@ career-ops-ui 的大部分功能都在問「這份工作和我的 CV 匹配嗎�
 ### 匯出
 
 使用**下載 .md**、**儲存為 PDF** 或**複製**把規劃帶出應用程式 —— 與應用程式各處 AI 報告所用的匯出控制項相同。PDF 會經過現有的內嵌 PDF 產生器；Markdown 則是直接下載。
+
+### 職涯任務看板
+
+**{{t:nav.tasks}}**（`#/tasks`，導覽 **成長** 群組）是一塊屬於你自己的職涯任務看板 —— 面試準備、學習計畫、人脈跟進 —— 與持續追蹤職缺的應徵追蹤器相互獨立。看板有三欄 —— **{{t:tasks.col.backlog}}**、**{{t:tasks.col.inProgress}}** 與 **{{t:tasks.col.done}}**，每欄都帶即時計數 —— 在欄之間拖曳卡片本身就是狀態變更：移動會立即透過一次標準的 API 呼叫儲存，儲存失敗時卡片會帶著誠實的提示回到原欄。鍵盤路徑同樣可用 —— **←** / **→** 移動聚焦的卡片，**Enter** 開啟詳細資訊對話框 —— 900 px 以下則由每張卡片上的狀態選擇器代替拖曳完成同樣的操作。
+
+用目標欄中的 **{{t:tasks.add}}** 按鈕建立任務。詳細資訊對話框包含 **{{t:tasks.field.title}}**、自由文字 **{{t:tasks.field.notes}}**、三段 **{{t:tasks.field.priority}}**（高 / 一般 / 低）以及最多八個以逗號分隔的 **{{t:tasks.field.tags}}**；用 **{{t:tasks.save}}** 儲存，**{{t:tasks.delete}}** 會在確認之後刪除。所有內容都持久化到父專案資料夾中的 `data/career-tasks.json` —— 本地優先，不依賴雲端。
+
+- **在哪裡** —— `#/tasks`，成長群組下的 **{{t:nav.tasks}}** 項目。
+- **移動** —— 在三欄之間拖曳（或對聚焦卡片按 **←** / **→**）= 一次標準的狀態移動，樂觀儲存、失敗回復。
+- **建立 / 編輯** —— 每欄的 **{{t:tasks.add}}**；詳細：標題、備註、優先順序、標籤（≤ 8，逗號分隔）；**{{t:tasks.delete}}** 會先確認。
+- **儲存** —— `data/career-tasks.json`（使用者層，系統更新後仍在）。
 
 ## 28. 職業方向 (`#/orientation`)
 

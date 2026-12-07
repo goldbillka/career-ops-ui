@@ -93,7 +93,7 @@ lokalt på din maskine.
 | **Archetype** | En målrolle-profil i `config/profile.yml`. Rubrikken vægter færdighedsmatch mod den aktive arketype — **det enkeltvis vigtigste felt**. |
 | **Pipeline** | `data/pipeline.md` — indbakke af JD-URL'er, der venter på at blive evalueret. |
 | **Tracker** | `data/applications.md` — historisk GFM-tabel over hver evaluering + ansøgningsstatus. |
-| **Report** | `reports/<NNN>-<company>-<DATE>.md` — fuld A–F-evaluering per JD, med score + legitimitet i headeren. |
+| **Report** | `reports/<NNN>-<company>-<DATE>.md` — fuld A–G-evaluering per JD, med score + legitimitet i headeren. |
 | **Scan history** | `data/scan-history.tsv` — append-only log; forhindrer dubletter på tværs af scanninger. |
 | **Proof points** | STAR+R-evidensblokke udtrukket fra `cv.md`, genbrugt på tværs af evaluering, ansøgningssvar og samtaleforberedelse. |
 | **JD store** | `jds/jd-<date>-<ts>.txt` — ordrette jobopslag gemt under evaluering til revisionssporet. |
@@ -1307,29 +1307,18 @@ effekt).
 3. **Manuel** — ingen nøgle sat. Siden returnerer en fuldt formet prompt,
    du kan indsætte i Claude Code, ChatGPT eller en hvilken som helst anden LLM.
 
-### Output-sektioner (kanoniske career-ops.org A-F)
+### Output-sektioner (A–G — `modes/oferta.md`)
 
-> **v1.15.0-omjustering.** Block-bogstaver matcher nu det
-> [kanoniske career-ops.org-skema](https://career-ops.org/docs).
-> Pre-v1.15-rapporter brugte A–G (med `C=Risks`, `F=Verdict`,
-> `G=Legitimacy`); vi gengiver dem stadig som de er for baglæns
-> kompatibilitet, men nye rapporter udsender A–F med den kanoniske
-> semantik nedenfor. Score og Legitimacy lever nu i rapport-
-> headeren (`score: 4.2/5`, `legitimacy: High|Medium|Low`).
+> Den nuværende `modes/oferta.md`-skabelon udsender syv afsnit A–G. Scoren 0–5 og en kort status for opslagets troværdighed står i rapportens header; G indeholder den detaljerede kontrol. H indeholder udkast til ansøgningssvar kun ved en score på mindst 4,5. Afsnitsbogstaverne er ikke de fem scoringsdimensioner. Ældre rapporter vises uændret.
 
-A. **Role Summary** — 3-punkts genopsummering (risici nævnt inline).
-B. **CV Match** — top 3 færdigheds-hits + top 3 manglende.
-C. **Strategy** — anbefaling: ansøg nu / contacto først /
-deep først / spring over. Var `Risks` før v1.15.
-D. **Compensation** — relativt til dit
-`target.comp_total_min_usd` (legacy) eller `compensation.target_range`
-(kanonisk).
-E. **Personalization** — vinkel at lede med, framing per arketype,
-hooks at nævne i ansøgningsbrev / outreach. Var `Application
-Strategy` før v1.15.
-F. **STAR stories** — 1–3 klar-til-indsæt S-T-A-R-blokke skræddersyet
-til rollen. Var `Verdict` (rå score) før v1.15; score vises nu
-i rapportheaderen sammen med `legitimacy`.
+A. **Role Summary**
+B. **Match with CV**
+C. **Level and Strategy**
+D. **Comp and Demand**
+E. **Customization Plan**
+F. **Interview Plan**
+G. **Posting Legitimacy**
+H. **Draft Application Answers**
 
 ### Gemning af rapporten
 
@@ -1426,22 +1415,7 @@ Hver rækkes status-badge er også en **select** — vælg et stadie, og det gem
 
 **Fanebladstavle for stadier (v1.131.0).** Over tabellen lader en **fanebladsstrimmel** dig gå gennem tragten: en **Alle**-fane plus én fane pr. kanonisk status, hver med et live optalt tal for hele historikken — **inklusive nul-tælling-stadier**, så hele pipelinen altid er synlig på et øjekast. Klik på et stadie for at filtrere tabellen til det; klik på det igen for at vende tilbage til **Alle**. Fanerne (og tællingernes foldning af lokaliserede/legacy statusaliasser) kommer fra `GET /api/tracker/stages`, som læser den samme `templates/states.yml`, som serveren bruger — så fanesættet automatisk holder sig synkront med forælderens statusordforråd, uden en hardkodet liste på siden. Søgning, score-filtret, sorterbare kolonner og de rækkevise rapport-/PDF-/legitimitets-muligheder er uændret; med logoer aktiveret viser hver rækkes firma et brandmærke.
 
-**Kanban-visning (v2).** Det samme board kan også læses som et
-træk-og-slip-**kanban**: én kolonne pr. kanonisk status (boardtitlen
-annonceret som *Ansøgninger efter status*, `track.kanbanBoardAria`), ét
-kort per ansøgning. Træk et kort til en anden kolonne — eller fokusér det
-og tryk **Flyt** — og ændringen **forhåndsvises, før noget skrives**
-(`track.kanbanMoveHint`); et bekræftet flyt registrerer en post i
-resultatjournalen og omskriver `data/applications.md`, og kortet fortæller
-dig det (`track.moveJournal`) — for at skifte en status tilbage bruges
-rækkens **Resultat**-knap. Kolonner, som pipelinen selv styrer (og
-`Discarded`, hvis semantik kun du kan vælge), renderes skrivebeskyttede
-(`track.kanbanReadOnly`) og afviser drops. Hvis forældreprojektets
-resultatoptager mangler, deaktiveres statusflyt med en ærlig note
-(`track.kanbanMovesOff`). Mens boardet indlæses, viser det de samme
-shimmer-rækker som resten af appen, og et tomt board siger
-**Ingen ansøgninger** (`track.kanbanEmpty`) med en henvisning til pipelinen
-(`track.emptyBody`).
+**Kanban-visning (genopbygget i v1.269.0).** Træk-og-slip-tavlen er blevet én tragtvisning — se **Kanban-tragt-tavle** nedenfor. Den tidligere kanban med forhåndsvisning (tavlen annonceret som *{{t:track.kanbanBoardAria}}*, flytninger forhåndsvist før de blev skrevet, pipeline-kolonner skrivebeskyttede) monteres ikke længere.
 
 Status-whitelisten håndhæves server-side; at sende noget andet i
 en `POST /api/tracker` defaulter til `Evaluated`. Den kanoniske
@@ -1461,6 +1435,18 @@ en `POST /api/tracker` defaulter til `Evaluated`. Den kanoniske
 | `PDF` | ✅ når `generate-pdf.mjs` lykkedes for denne række. |
 | `Report` | Markdown-link til det matchende `reports/*.md`. |
 | `Notes` | Fritekst, begrænset til 200 tegn. |
+
+### Kanban-tragt-tavle (v1.269.0)
+
+Trackers tavlevisning er genopbygget som én **kanban-tragt**: skift med kontakten **{{t:track.viewTable}} | {{t:kanban.tab}}** over tabellen — tabellen er stadig standardvalget, og dit valg huskes pr. browser. I stedet for rækker får du én kolonne per kanonisk fase, **inklusive tomme**, hver med en live-tæller, så hele tragten ses med ét blik.
+
+**Flyt et kort.** Træk det til en anden kolonne — flytningen gemmes med det samme af trackerens kanoniske skriver (`set-status.mjs` under application-låsen); lykkes gemningen ikke, vender kortet tilbage til sin kolonne med en ærlig besked. Enhver kanonisk kolonne modtager kort, også en tom; kort i den afsluttende kolonne **{{t:track.kanbanOther}}** (en status, som det kanoniske ordforråd ikke kender) kan trækkes ud til enhver kanonisk fase, men kolonnen selv er ikke et slip-mål.
+
+**Tastatur og skærmlæsere.** Et kort kan fokuseres: **←** / **→** flytter det til forrige / næste fase, **Enter** åbner dets menu. Kolonnetællere annonceres ved hver ændring, og hvert kort har en oplæst etiket (`#{num} {company}, {role} — {stage}`).
+
+**Noter og interviewtid.** **Enter** (eller ⋯-knappen) åbner dialogen **{{t:kanban.modalTitle}}**: fri tekst-**{{t:kanban.notes}}** og et **{{t:kanban.interviewAt}}** (dato og klokkeslæt). Gemning skriver dem i rækkens Notes-celle via den kanoniske noteskriver — selve statusen ændres ikke — og dialogen forudfylder altid de sidst gemte værdier, for noter er en kun-tilføjende journal.
+
+**På telefonen.** Under 900 px bliver tavlen til en vandret rullebjælke. Træk virker, hvor platformen understøtter det, og intet kræver det: **{{t:kanban.status}}**-vælgeren i kortmenuen flytter ethvert kort uden træk.
 
 ### Filtre
 
@@ -1701,7 +1687,7 @@ To veje til den faktiske indsendelse:
 **Automatiske opdateringer ved `Submitted.`:**
 
 - Status skifter `Evaluated → Applied` i `data/applications.md`.
-- De udfyldte svar persisterer i Section G af rapporten til fremtidig
+- De udfyldte svar persisterer i `## Application Answers` af rapporten til fremtidig
   reference.
 
 **Overdragelse til tracker:**
@@ -1942,7 +1928,7 @@ outputtet, og søg i issue-trackeren på
 
 ## 17. Sådan tilføjer du en ny jobportal-kilde
 
-career-ops-ui behandler hvert jobboard som en **adapter** — en enkelt fil under [`server/lib/sources/<slug>.mjs`](../../server/lib/sources/), der ved, hvordan man henter + normaliserer ét boards resultater. I dag leverer `server/lib/sources/`-registreringen **129** kilder — **124 engelske + 5 russiske** boards. Det engelske sæt spænder over de store ATS'er (Greenhouse / Ashby / Lever / Workable / SmartRecruiters / Workday), board-brede aggregatorer valgt af en eksplicit `provider:` (RemoteOK, Remotive, We Work Remotely, NoDesk, Get on Board, Amazon, …) og per-tenant-ATS'er auto-detekteret fra en `careers_url`-host eller en eksplicit `api:`-URL (BambooHR, Personio, Recruitee, Teamtailor, Avature, SAP SuccessFactors, …). Boards på **Deel**-jobplatformen (`jobs.deel.com/<slug>` — multi-tenant-boardet, hvor Klarna og andre publicerer) genkendes automatisk fra URL’en — et board er to linjer i portals.yml. **Den komplette liste behøver aldrig at blive talt manuelt her — den auto-opdages fra `server/lib/sources/` og vises live i Source-dropdownen på `#/scan`.** Se §5 for YAML'en og `docs/portals-examples.md` for copy-paste-poster.
+career-ops-ui behandler hvert jobboard som en **adapter** — en enkelt fil under [`server/lib/sources/<slug>.mjs`](../../server/lib/sources/), der ved, hvordan man henter + normaliserer ét boards resultater. I dag leverer `server/lib/sources/`-registreringen **141** kilder — **136 engelske + 5 russiske** boards. Det engelske sæt spænder over de store ATS'er (Greenhouse / Ashby / Lever / Workable / SmartRecruiters / Workday), board-brede aggregatorer valgt af en eksplicit `provider:` (RemoteOK, Remotive, We Work Remotely, NoDesk, Get on Board, Amazon, …) og per-tenant-ATS'er auto-detekteret fra en `careers_url`-host eller en eksplicit `api:`-URL (BambooHR, Personio, Recruitee, Teamtailor, Avature, SAP SuccessFactors, …). Boards på **Deel**-jobplatformen (`jobs.deel.com/<slug>` — multi-tenant-boardet, hvor Klarna og andre publicerer) genkendes automatisk fra URL’en — et board er to linjer i portals.yml. **Den komplette liste behøver aldrig at blive talt manuelt her — den auto-opdages fra `server/lib/sources/` og vises live i Source-dropdownen på `#/scan`.** Se §5 for YAML'en og `docs/portals-examples.md` for copy-paste-poster.
 
 > **v1.69.0 (P-14) — drop-in auto-discovery.** At tilføje en 12. kilde er nu
 > et **rent fil-drop**. Registreringen
@@ -2221,11 +2207,11 @@ Hver skuffe-post viser:
 
 ## 19. Lokalisering af appen til dit sprog
 
-Grænsefladen leveres på 19 sprog (English, Español, Français, Português, 한국어, 日本語, Русский, 简体中文, 繁體中文, Polski, Українська, Dansk, العربية, Deutsch, Italiano, Türkçe, हिन्दी, தமிழ், Tiếng Việt). Hver skærm-label kommer fra en oversættelsesordbog, og du kan tilføje eller rette et sprog uden at røre app-logikken.
+Grænsefladen leveres på 18 sprog (English, Español, Français, Português, 한국어, 日本語, Русский, 简体中文, 繁體中文, Polski, Dansk, العربية, Deutsch, Italiano, Türkçe, हिन्दी, தமிழ், Tiếng Việt). Hver skærm-label kommer fra en oversættelsesordbog, og du kan tilføje eller rette et sprog uden at røre app-logikken.
 
 **Hvor oversættelserne lever.** Siden v1.60.0 er hvert sprog sin egen fil under `public/js/lib/locales/` — `i18n-dict.en.js`, `i18n-dict.es.js`, `i18n-dict.ru.js` osv. — en simpel liste af `'key': 'text'`-par. En delt `i18n-dict.aliases.js` lader nøgler, der altid skal læse identisk (en sidebjælke-label og dens sidetitel), pege på én oversættelse. `i18n-dict.js` fletter dem alle ved sideindlæsning; du redigerer den aldrig.
 
-**Ret eller tilføj en frase.** Åbn filen for dit sprog, find nøglen (f.eks. `'nav.scan'`) og redigér teksten. For at tilføje en helt ny label, tilføj den samme nøgle til **alle 19** sprogfiler med den oversatte værdi, og referér den derefter i siden via `t('your.key')`. Kør `npm test` — den fejler, hvis et sprog mangler nøglen, så intet leveres halvt-oversat.
+**Ret eller tilføj en frase.** Åbn filen for dit sprog, find nøglen (f.eks. `'nav.scan'`) og redigér teksten. For at tilføje en helt ny label, tilføj den samme nøgle til **alle 18** sprogfiler med den oversatte værdi, og referér den derefter i siden via `t('your.key')`. Kør `npm test` — den fejler, hvis et sprog mangler nøglen, så intet leveres halvt-oversat.
 
 **Tilføj et helt nyt sprog.** Kopier `i18n-dict.en.js` til `i18n-dict.<code>.js`, oversæt hver værdi, og registrér derefter koden i `i18n.js` (sproglisten + browser-auto-detektering), i `i18n-dict.js`-assembleren, og tilføj en `<script>`-linje i `index.html`. Den fulde tjekliste — inklusive test-snapshottet og hjælpe- / README-ledsagerfilerne — er i `docs/LOCALIZATION.md`.
 
@@ -2417,6 +2403,22 @@ Fanen **Min pipeline** tegner din egen ansøgningstracker — intet eksternt. De
 
 Fanen **Tendens for målroller** er den oprindelige visning: antal ledige stillinger og medianløn pr. land for dine målroller, samlet fra din seneste scanning, med en valutavælger og et overblik over **Opslag efter målrolle**. **Gem snapshot** registrerer den aktuelle aggregering, så du kan følge, hvordan antallet af ledige stillinger bevæger sig over tid, og tendenslinjen læser disse snapshots tilbage. Sparsomme data er forventet og mærkes som vejledende — de bliver aldrig fyldt ud med opdigtede tal.
 
+### Detaljeret statistik (v1.269.0)
+
+Fanen **{{t:statsd.tab}}** gør hver ansøgning og hvert scannet opslag til ét filtrerbart datasæt — løn i den valuta, du vælger, fire diagrammer og en sorterbar tabel med dybe links til `#/reports`.
+
+- **{{t:statsd.currency}}** — omregning USD→EUR/RUB/GBP/CNY til dokumenterede omtrentlige kurser; alle tal, diagramakser og tabelkolonner følger den (en ukendt valuta falder tilbage til USD i stedet for at gætte).
+
+- **{{t:statsd.period}}** — seneste måned / seneste kvartal / seneste år / hele perioden. Poster uden en brugbar dato holdes uden for afgrænsede perioder (ærligt, ikke gættet) og tæller kun i „hele perioden“.
+
+- **{{t:statsd.search}}** og faset-chips — substring-søgning over firma og rolle plus chips **{{t:statsd.facet.country}}** / **{{t:statsd.facet.status}}** / **{{t:statsd.facet.source}}** med live-tællere. Chips kombineres: inden for en gruppe er én nok, på tværs af grupper skal alle passe; **{{t:statsd.reset}}** rydder alt.
+
+- **Fire diagrammer** — {{t:statsd.chart.salary}} (minimum / median / maksimum per land), {{t:statsd.chart.funnel}}, {{t:statsd.chart.monthly}} og {{t:statsd.chart.companies}}.
+
+- **Boring ned** — en sorterbar tabel per opslag under KPI-kort (poster, poster med genkendt løn, lande, firmaer); firmacellen er et rigtigt link til `#/reports/{slug}`, når rækken har en rapport.
+
+Visningsvaluta og periode gemmes på tværs af genindlæsninger (`career-ops-ui:statsCurrency` / `career-ops-ui:statsPeriod` i localStorage).
+
 ### Samlet og løn
 
 Fanen **Samlet** (v1.118.0) relæer skrivebeskyttet to forældre-scripts uden token-omkostning: `stats.mjs` — din samlede tracker-oversigt, akkumulerede tragtrater (svar / samtale / tilbud), scannertal og portaldækning — og `salary-gap.mjs` — ønsket vs annonceret vs faktisk løn pr. ansøgning, samlet fra rapporternes Machine Summary og `data/salary-observations.tsv`. Små stikprøver markeres som vejledende; uden forældre-projektet viser fanen en ærlig note.
@@ -2440,6 +2442,17 @@ Planen lander i et redigerbart tekstfelt — juster hvad som helst, og klik dere
 ### Eksport
 
 Brug **Download .md**, **Gem som PDF** eller **Kopiér** for at tage planen ud af appen — de samme eksportknapper, der bruges på tværs af appens AI-rapporter. PDF'en går gennem den eksisterende inline-PDF-generator; Markdown er en direkte download.
+
+### Karriereopgave-tavle
+
+**{{t:nav.tasks}}** (`#/tasks`, i navigationsgruppen **Vækst**) er en personlig kanban-tavle til dit eget karrierearbejde — interviewforberedelse, læringsplaner, opfølgning på netværk — adskilt fra ansøgningstrackeren, som fortsat følger opslag. Tavlen har tre kolonner — **{{t:tasks.col.backlog}}**, **{{t:tasks.col.inProgress}}** og **{{t:tasks.col.done}}**, hver med en tæller i realtid — og at trække et kort mellem dem ER statusændringen: trækket gemmes med det samme gennem ét kanonisk API-kald, og hvis gemningen fejler, vender kortet tilbage til sin kolonne med en ærlig besked. Tastaturvejen gør det samme — **←** / **→** flytter det fokuserede kort, **Enter** åbner detaljevinduet — og under 900 px klarer en statusvælger pr. kort det samme uden træk.
+
+Opret en opgave med **{{t:tasks.add}}**-knappen i den kolonne, den hører hjemme i. Detaljevinduet rummer **{{t:tasks.field.title}}**, fritekst i **{{t:tasks.field.notes}}**, en trinvis **{{t:tasks.field.priority}}** (høj / normal / lav) og op til otte **{{t:tasks.field.tags}}** adskilt af kommaer; gem med **{{t:tasks.save}}** eller slet bag en bekræftelse med **{{t:tasks.delete}}**. Alt gemmes i `data/career-tasks.json` i dit overordnede projekts datamappe — lokal først, ingen sky.
+
+- **Hvor** — `#/tasks`, punktet **{{t:nav.tasks}}** under Vækst.
+- **Flyt** — træk mellem de tre kolonner (eller **←** / **→** på det fokuserede kort) = ét kanonisk statusflyt, optimistisk med tilbageførsel.
+- **Opret / rediger** — **{{t:tasks.add}}** pr. kolonne; detaljer: titel, noter, prioritet, tags (≤ 8, kommaadskilt); **{{t:tasks.delete}}** spørger først.
+- **Opbevaring** — `data/career-tasks.json` (brugerlag, overlever opdateringer).
 
 ## 28. Karriereorientering (`#/orientation`)
 

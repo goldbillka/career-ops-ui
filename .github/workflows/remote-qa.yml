@@ -14,6 +14,11 @@ name: Remote QA (prod, site, links)
 #          and the environment's protection rules apply. A push to claude/**
 #          (an agent branch) runs only the site and link jobs: it never sees a
 #          production secret.
+#
+# Runner: the Playwright jobs are pinned to ubuntu-24.04 — ubuntu-latest is
+#          Ubuntu 26 and `playwright install --with-deps chromium` fails there
+#          (the 2026-11-23 scheduled run), as in ci.yml. Pinned by
+#          tests/ci-workflows.test.mjs; un-pin only after re-measuring.
 
 on:
   workflow_dispatch:
@@ -35,6 +40,10 @@ on:
         description: 'With live: run the real scan first (off = LLM checks only)'
         type: boolean
         default: true
+      perf:
+        description: 'Run scripts/remote-qa/perf-probe.mjs against prod (median TTFB/total per hot endpoint; exit 1 on SLOW)'
+        type: boolean
+        default: false
   push:
     branches: ['claude/**']
     paths:
@@ -54,7 +63,7 @@ jobs:
   prod:
     name: prod — all routes × all locales
     if: github.event_name != 'push'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: production
     permissions:
       contents: read
@@ -86,10 +95,32 @@ jobs:
           set -o pipefail
           node scripts/remote-qa/prod-regression.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
+  prod-perf:
+    name: prod — perf probe (hot endpoints)
+    if: github.event_name == 'workflow_dispatch' && inputs.perf
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - name: Perf probe
+        env:
+          BASE_URL: ${{ inputs.prod_url || secrets.PROD_URL }}
+          BASIC_USER: ${{ secrets.AUTH_LOGIN }}
+          BASIC_PASS: ${{ secrets.AUTH_PASSWORD }}
+        run: |
+          [ -n "$BASE_URL" ] || { echo "::error::secret PROD_URL is not set"; exit 1; }
+          ROUNDS=5 node scripts/remote-qa/perf-probe.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
   prod-live:
     name: prod — live scan + LLM × all locales
     if: github.event_name == 'workflow_dispatch' && inputs.live
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: production
     permissions:
       contents: read
@@ -123,7 +154,7 @@ jobs:
 
   site:
     name: site — all pages × all locales
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     timeout-minutes: 30

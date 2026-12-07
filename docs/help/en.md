@@ -91,7 +91,7 @@ locally on your machine.
 | **Archetype** | A target-role profile in `config/profile.yml`. The rubric weights skill matches against the active archetype — **the single most important field**. |
 | **Pipeline** | `data/pipeline.md` — inbox of JD URLs waiting to be evaluated. |
 | **Tracker** | `data/applications.md` — historical GFM table of every evaluation + application status. |
-| **Report** | `reports/<NNN>-<company>-<DATE>.md` — full A–F evaluation per JD, with score + legitimacy in the header. |
+| **Report** | `reports/<NNN>-<company>-<DATE>.md` — full A–G evaluation per JD, with score + legitimacy in the header. |
 | **Scan history** | `data/scan-history.tsv` — append-only log; prevents duplicates across scans. |
 | **Proof points** | STAR+R evidence blocks extracted from `cv.md`, reused across evaluation, apply answers, interview prep. |
 | **JD store** | `jds/jd-<date>-<ts>.txt` — verbatim job descriptions saved during evaluation for the audit trail. |
@@ -1317,29 +1317,18 @@ effect).
 3. **Manual** — no key set. The page returns a fully-formed prompt
    you can paste into Claude Code, ChatGPT, or any other LLM.
 
-### Output sections (canonical career-ops.org A-F)
+### Output sections (A–G — `modes/oferta.md`)
 
-> **v1.15.0 realignment.** Block letters now match the
-> [canonical career-ops.org schema](https://career-ops.org/docs).
-> Pre-v1.15 reports used A–G (with `C=Risks`, `F=Verdict`,
-> `G=Legitimacy`); we still render them as-is for backward
-> compatibility, but new reports emit A–F with the canonical
-> semantics below. Score and Legitimacy now live in the report
-> header (`score: 4.2/5`, `legitimacy: High|Medium|Low`).
+> The current `modes/oferta.md` template emits seven A–G sections. The 0–5 score and short legitimacy status are in the report header; G contains the detailed posting check. H contains draft application answers only for scores of at least 4.5. These section letters are not the five scoring dimensions. Older saved reports are displayed as written.
 
-A. **Role Summary** — 3-bullet recap (risks called out inline).
-B. **CV Match** — top 3 skills hit + top 3 missing.
-C. **Strategy** — recommendation: apply now / contacto first /
-deep first / skip. Was `Risks` before v1.15.
-D. **Compensation** — relative to your
-`target.comp_total_min_usd` (legacy) or `compensation.target_range`
-(canonical).
-E. **Personalization** — angle to lead with, framing per archetype,
-hooks to mention in cover letter / outreach. Was `Application
-Strategy` before v1.15.
-F. **STAR stories** — 1–3 ready-to-paste S-T-A-R blocks tailored
-to the role. Was `Verdict` (raw score) before v1.15; score now
-appears in the report header alongside `legitimacy`.
+A. **Role Summary**
+B. **Match with CV**
+C. **Level and Strategy**
+D. **Comp and Demand**
+E. **Customization Plan**
+F. **Interview Plan**
+G. **Posting Legitimacy**
+H. **Draft Application Answers**
 
 ### Saving the report
 
@@ -1437,7 +1426,7 @@ Every row's status badge is also a **select** — pick a stage and it saves inst
 
 **Stage-tab board (v1.131.0).** Above the table a **stage-tab strip** lets you walk the funnel: an **All** tab plus one tab per canonical status, each showing a live whole-history count — **including zero-count stages**, so the full pipeline is always visible at a glance. Click a stage to filter the table to it; click it again to return to **All**. The tabs (and the counts' folding of localized/legacy status aliases) come from `GET /api/tracker/stages`, which reads the same `templates/states.yml` the server uses — so the tab set stays in sync with the parent's status vocabulary automatically, with no hardcoded list on the page. Search, the score filter, sortable columns and per-row report/PDF/legitimacy are unchanged; with logos enabled, each row's company shows a brand mark.
 
-**Kanban view (v2).** The same board also reads as a drag-and-drop **kanban**: one column per canonical status (board title announced as *{{t:track.kanbanBoardAria}}*, `track.kanbanBoardAria`), a card per application. Drag a card to another column — or focus it and press **Move** — and the change is **previewed before anything is written** (`track.kanbanMoveHint`); a committed move records an entry in the outcome journal and rewrites `data/applications.md`, and the card tells you so (`track.moveJournal`) — to change a status back, use the row's **Outcome** button. Columns the pipeline manages on its own (and `Discarded`, whose semantics only you can pick) render read-only (`track.kanbanReadOnly`) and refuse drops. If the parent's outcome recorder is missing, status moves are disabled with an honest note (`track.kanbanMovesOff`). While the board loads it shows the same shimmer rows as the rest of the app, and an empty board says **No applications** (`track.kanbanEmpty`) with a pointer at the pipeline (`track.emptyBody`).
+**Kanban view (rebuilt in v1.269.0).** The drag-and-drop board has become a single funnel view — see **Kanban funnel board** below. The earlier preview-based kanban (board announced as *{{t:track.kanbanBoardAria}}*, moves previewed before anything was written, read-only pipeline columns) is no longer mounted.
 
 The status whitelist is enforced server-side; sending anything else in
 a `POST /api/tracker` defaults to `Evaluated`. The canonical
@@ -1457,6 +1446,18 @@ a `POST /api/tracker` defaults to `Evaluated`. The canonical
 | `PDF` | ✅ once `generate-pdf.mjs` succeeded for this row. |
 | `Report` | Markdown link to the matching `reports/*.md`. |
 | `Notes` | Free text, capped at 200 chars. |
+
+### Kanban funnel board (v1.269.0)
+
+The tracker's board view was rebuilt as one **kanban funnel**: switch with the **{{t:track.viewTable}} | {{t:kanban.tab}}** toggle above the table — the table stays the default, and your choice is remembered per browser. Instead of rows you get one column per canonical stage, **including empty ones**, each with a live count badge, so the whole funnel is visible at a glance.
+
+**Moving a card.** Drag it into another column — the move is saved at once through the canonical tracker writer (`set-status.mjs` under the applications lock), and if the save fails the card returns to its old column with an honest toast. Every canonical column accepts drops, even an empty one; cards in the trailing **{{t:track.kanbanOther}}** column (a status the canonical vocabulary does not know) can be dragged out to any canonical stage, but that column itself is not a drop target.
+
+**Keyboard and screen readers.** A card is focusable: **←** / **→** move it to the previous / next stage, **Enter** opens its menu. Column counts are announced as they change, and every card carries a spoken label (`#{num} {company}, {role} — {stage}`).
+
+**Notes and interview time.** **Enter** (or the ⋯ button) opens the **{{t:kanban.modalTitle}}** dialog: free-text **{{t:kanban.notes}}** and an **{{t:kanban.interviewAt}}** (date and time). Saving writes them into the row's Notes cell through the canonical notes writer — the status itself does not change — and the dialog always pre-fills the latest recorded values, because notes are append-only journal entries.
+
+**On a phone.** Below 900 px the board becomes a horizontal scroll strip. Dragging works where the platform supports it, and nothing requires it: the **{{t:kanban.status}}** selector inside the card menu moves any card without a drag.
 
 ### Filters
 
@@ -1696,7 +1697,7 @@ Two routes for the actual submission:
 **Automatic updates on `Submitted.`:**
 
 - Status flips `Evaluated → Applied` in `data/applications.md`.
-- The filled answers persist in Section G of the report for future
+- The filled answers persist in `## Application Answers` of the report for future
   reference.
 
 **Handoff to tracker:**
@@ -1939,7 +1940,7 @@ output, and search the issue tracker on
 career-ops-ui treats each job board as an **adapter** — a single file under
 [`server/lib/sources/<slug>.mjs`](../../server/lib/sources/) that knows
 how to fetch + normalize one board's results. Currently the
-`server/lib/sources/` registry ships **129** sources — **124 English + 5 Russian**
+`server/lib/sources/` registry ships **141** sources — **136 English + 5 Russian**
 boards. The English set spans the major ATSes (Greenhouse / Ashby / Lever /
 Workable / SmartRecruiters / Workday), board-wide aggregators selected by an
 explicit `provider:` (RemoteOK, Remotive, We Work Remotely, NoDesk, Get on Board,
@@ -2226,11 +2227,11 @@ Every drawer entry shows:
 
 ## 19. Localizing the app into your language
 
-The interface ships in 19 languages (English, Español, Français, Português, 한국어, 日本語, Русский, 简体中文, 繁體中文, Polski, Українська, Dansk, العربية, Deutsch, Italiano, Türkçe, हिन्दी, தமிழ், Tiếng Việt). Every on-screen label comes from a translation dictionary, and you can add or correct a language without touching the app logic.
+The interface ships in 18 languages (English, Español, Français, Português, 한국어, 日本語, Русский, 简体中文, 繁體中文, Polski, Dansk, العربية, Deutsch, Italiano, Türkçe, हिन्दी, தமிழ், Tiếng Việt). Every on-screen label comes from a translation dictionary, and you can add or correct a language without touching the app logic.
 
 **Where the translations live.** Since v1.60.0 each language is its own file under `public/js/lib/locales/` — `i18n-dict.en.js`, `i18n-dict.es.js`, `i18n-dict.ru.js`, and so on — a simple list of `'key': 'text'` pairs. A shared `i18n-dict.aliases.js` lets keys that must always read identically (a sidebar label and its page title) point at one translation. `i18n-dict.js` merges them all at page load; you never edit it.
 
-**Fix or add a phrase.** Open the file for your language, find the key (e.g. `'nav.scan'`) and edit the text. To add a brand-new label, add the same key to **all 19** language files with the translated value, then reference it in the page via `t('your.key')`. Run `npm test` — it fails if any language is missing the key, so nothing ships half-translated.
+**Fix or add a phrase.** Open the file for your language, find the key (e.g. `'nav.scan'`) and edit the text. To add a brand-new label, add the same key to **all 18** language files with the translated value, then reference it in the page via `t('your.key')`. Run `npm test` — it fails if any language is missing the key, so nothing ships half-translated.
 
 **Add a whole new language.** Copy `i18n-dict.en.js` to `i18n-dict.<code>.js`, translate every value, then register the code in `i18n.js` (the language list + browser auto-detect), in the `i18n-dict.js` assembler, and add a `<script>` line in `index.html`. The full checklist — including the test snapshot and the help / README companion files — is in `docs/LOCALIZATION.md`.
 
@@ -2421,6 +2422,22 @@ The **My pipeline** tab charts your own application tracker — nothing external
 
 The **Target-role trend** tab is the original view: vacancy counts and median salary by country for your target roles, aggregated from your latest scan, with a currency selector and a **Postings by target role** overview. **Save snapshot** records the current aggregate so you can watch how vacancy counts move over time, and the trend line reads those snapshots back. Sparse data is expected and labelled as indicative — it is never padded with invented numbers.
 
+### Detailed statistics (v1.269.0)
+
+The **{{t:statsd.tab}}** tab turns every application and scanned posting into one filterable dataset — salary in the currency you pick, four charts, and a sortable table that deep-links into `#/reports`.
+
+- **{{t:statsd.currency}}** — USD→EUR/RUB/GBP/CNY conversion at documented approximate rates; every figure, chart axis and table column follows it (an unknown currency falls back to USD instead of guessing).
+
+- **{{t:statsd.period}}** — last month / last quarter / last year / all time. Entries without a usable date are excluded from bounded periods (honest, not guessed) and counted only in "all time".
+
+- **{{t:statsd.search}}** and facet chips — substring search over company and role, plus **{{t:statsd.facet.country}}** / **{{t:statsd.facet.status}}** / **{{t:statsd.facet.source}}** chips with live counts. Chips compose: within a group any one chip matches, across groups all must match; **{{t:statsd.reset}}** clears everything.
+
+- **Four charts** — {{t:statsd.chart.salary}} (minimum / median / maximum per country), {{t:statsd.chart.funnel}}, {{t:statsd.chart.monthly}} and {{t:statsd.chart.companies}}.
+
+- **Drill-down** — a sortable per-vacancy table under KPI cards (entries, entries with a parsed salary, countries, companies); the company cell is a real link into `#/reports/{slug}` when the row carries a report.
+
+The display currency and period persist across reloads (`career-ops-ui:statsCurrency` / `career-ops-ui:statsPeriod` in localStorage).
+
 ### Lifetime & compensation
 
 The **Lifetime** tab (v1.118.0) relays two zero-token parent scripts, read-only: `stats.mjs` — your lifetime tracker roll-up, cumulative funnel rates (response / interview / offer), scanner totals, and portal coverage — and `salary-gap.mjs` — desired vs advertised vs actual compensation per application, folded from report Machine Summaries and `data/salary-observations.tsv`. Small samples are labelled as indicative; without the parent project the tab shows an honest note.
@@ -2444,6 +2461,17 @@ The plan lands in an editable text area — tweak anything, then click **Save pl
 ### Exporting
 
 Use **Download .md**, **Save as PDF**, or **Copy** to take the plan out of the app — the same export controls used across the app's AI reports. The PDF goes through the existing inline-PDF generator; the Markdown is a direct download.
+
+### Career tasks board
+
+**{{t:nav.tasks}}** (`#/tasks`, in the **Growth** nav group) is a personal kanban for your own career work — interview prep, learning plans, outreach follow-ups — separate from the applications tracker, which keeps tracking job postings. The board has three columns — **{{t:tasks.col.backlog}}**, **{{t:tasks.col.inProgress}}** and **{{t:tasks.col.done}}**, each with a live count — and dragging a card between them *is* the status change: the move is saved at once through one canonical API call, and if the save fails the card returns to its column with an honest toast. The keyboard path mirrors it — **←** / **→** move the focused card, **Enter** opens the details dialog — and below 900 px a per-card status select does the same without a drag.
+
+Create a task with the **{{t:tasks.add}}** button in the column where it belongs. The details dialog holds **{{t:tasks.field.title}}**, free-text **{{t:tasks.field.notes}}**, a three-step **{{t:tasks.field.priority}}** (high / normal / low) and up to eight comma-separated **{{t:tasks.field.tags}}**; save with **{{t:tasks.save}}** or delete behind a confirmation with **{{t:tasks.delete}}**. Everything persists to `data/career-tasks.json` in your parent project's data folder — local-first, no cloud.
+
+- **Where** — `#/tasks`, the **{{t:nav.tasks}}** item under Growth.
+- **Move** — drag between the three columns (or **←** / **→** on a focused card) = one canonical status move, optimistic with revert.
+- **Create / edit** — per-column **{{t:tasks.add}}**; details: title, notes, priority, tags (≤ 8, comma-separated); **{{t:tasks.delete}}** asks first.
+- **Storage** — `data/career-tasks.json` (user layer, survives updates).
 
 ## 28. Career orientation (`#/orientation`)
 
