@@ -77,6 +77,13 @@ Router.register('activity', async () => {
   // The scan archive is separate from the action feed. Render only text nodes
   // from the server's allowlisted event projection (never HTML from a log).
   const scanRunsEl = c('div', { id: 'scan-runs', className: 'card mb-3' });
+  const scanSource = (source) => source === 'ats' ? t('scan.atsBadge') :
+    source === 'regional' ? t('scan.regionalBadge') : `${t('scan.atsBadge')} + ${t('scan.regionalBadge')}`;
+  const scanStatus = (status) => ({
+    done: t('scan.statusDone'), failed: t('scan.statusFailed'),
+    stopped: t('scan.statusStopped'), running: t('scan.progress'),
+    interrupted: t('scan.archiveInterrupted'),
+  })[status] || t('scan.archiveInterrupted');
   async function loadScanRuns() {
     try {
       const { runs } = await API.get('/api/scan/runs');
@@ -84,14 +91,14 @@ Router.register('activity', async () => {
         const lines = (run.events || []).map((evt) => {
           if (evt.type === 'start') return `▶ ${evt.script}`;
           if (evt.type === 'progress') return `${t('scan.progress', 'Scanning…')} ${evt.done}/${evt.total}`;
-          if (evt.type === 'done') return `✓ ${t('scan.statusDone', 'Scan complete')} · raw=${evt.raw} · NEW=${evt.fresh} · errors=${evt.errors}`;
+          if (evt.type === 'done') return `✓ ${evt.final === false ? `${t('scan.atsBadge')} · ` : ''}${t('scan.statusDone', 'Scan complete')} · raw=${evt.raw} · NEW=${evt.fresh} · ${t('common.error')}=${evt.errors}`;
           if (evt.type === 'error') return `✗ ${t('scan.statusFailed', 'Scan failed')}`;
           return '';
         }).filter(Boolean);
         const time = new Date(run.startedAt);
         const date = isNaN(time) ? '' : time.toLocaleString();
         return c('details', { className: 'mb-3' }, [
-          c('summary', null, `${date} · ${run.source} · ${run.status}` + (run.dryRun ? ' · dry run' : '')),
+          c('summary', null, `${date} · ${scanSource(run.source)} · ${scanStatus(run.status)}` + (run.dryRun ? ` · ${t('batch.dryRun')}` : '')),
           c('pre', { className: 'console', tabindex: '0' }, lines.join('\n')),
         ]);
       });

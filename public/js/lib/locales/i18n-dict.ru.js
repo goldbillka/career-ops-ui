@@ -542,6 +542,7 @@ window.__I18N_DICT_RU = {
   'scan.statusDone': "Сканирование завершено",
   'scan.statusFailed': "Сканирование не удалось",
   'scan.statusStopped': "Сканирование остановлено",
+  'scan.archiveInterrupted': "Сканирование прервано",
   'scan.errBannerTitle': "Сканирование не удалось",
   'scan.errRetry': "Повторить сканирование",
   'scan.runAll': "Сканирую все источники…",

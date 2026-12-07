@@ -44,7 +44,7 @@ test('Activity archive browses a scan after full reload without affecting action
     await page.goto(base + '/#/activity');
     const details = page.locator('#scan-runs details');
     await details.first().waitFor();
-    assert.match(await details.first().locator('summary').textContent(), /ats.*done/);
+    assert.match(await details.first().locator('summary').textContent(), /ATS adapters.*Scan complete/);
     await details.first().locator('summary').click();
     assert.match(await details.first().locator('pre').textContent(), /NEW=2/);
     assert.doesNotMatch(await page.locator('#scan-runs').textContent(), /secret-token/);

@@ -44,10 +44,14 @@ function save(file, run) {
 export function startScanRun(source, dryRun) {
   const startedAt = new Date().toISOString();
   const id = randomUUID();
-  const file = `${Date.now()}-${id}.json`;
   const run = { id, startedAt, source: SOURCE.has(source) ? source : 'both', dryRun: dryRun === true, status: 'running', events: [] };
+  let file;
   try {
     mkdirSync(DIR, { recursive: true, mode: 0o700 });
+    // A clock correction must not make this new run the first rotation victim.
+    const latest = files()[0];
+    const stamp = Math.max(Date.now(), latest ? Number(latest.slice(0, 13)) + 1 : 0);
+    file = `${stamp}-${id}.json`;
     save(file, run);
     for (const old of files().slice(MAX_RUNS)) rmSync(join(DIR, old), { force: true });
   } catch { return { record() {}, finish() {} }; } // never break live SSE
@@ -57,14 +61,16 @@ export function startScanRun(source, dryRun) {
     record(type, data) {
       const event = safeEvent(type, data);
       if (!event) return;
+      if (type === 'start') lastProgress = -1; // each phase has its own progress
       if (type === 'progress') {
-        const bucket = event.total ? Math.floor(event.done * 10 / event.total) : 0;
+        const bucket = event.total ? Math.floor(event.done * 10 / event.total) : event.done;
         if (bucket === lastProgress) return;
         lastProgress = bucket;
       }
       if (run.events.length >= MAX_EVENTS) {
         if (type !== 'done' && type !== 'error') return;
-        run.events.pop(); // reserve the end of a long run for terminal events
+        const victim = run.events.findLastIndex((e) => e.type !== 'done' && e.type !== 'error');
+        run.events.splice(victim >= 0 ? victim : 0, 1); // preserve earlier phase results
       }
       run.events.push(event);
       try { save(file, run); } catch { /* archive failure is non-fatal */ }

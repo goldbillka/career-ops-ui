@@ -541,6 +541,7 @@ window.__I18N_DICT_AR = {
   'scan.statusDone': "اكتمل المسح",
   'scan.statusFailed': "فشل المسح",
   'scan.statusStopped': "توقف المسح",
+  'scan.archiveInterrupted': "انقطع المسح",
   'scan.errBannerTitle': "فشل المسح",
   'scan.errRetry': "إعادة المسح",
   'scan.runAll': "جارٍ مسح جميع المصادر…",

@@ -547,6 +547,7 @@ window.__I18N_DICT_TA = {
   'scan.statusDone': "ஸ்கேன் முடிந்தது",
   'scan.statusFailed': "ஸ்கேன் தோல்வி",
   'scan.statusStopped': "ஸ்கேன் நிறுத்தப்பட்டது",
+  'scan.archiveInterrupted': "ஸ்கேன் தடைபட்டது",
   'scan.errBannerTitle': "ஸ்கேன் தோல்வி",
   'scan.errRetry': "ஸ்கேனை மீண்டும் முயற்சி",
   'scan.runAll': "எல்லா ஆதாரங்களையும் ஸ்கேன் செய்கிறது…",

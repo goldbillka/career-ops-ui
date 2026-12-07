@@ -541,6 +541,7 @@ window.__I18N_DICT_DA = {
   'scan.statusDone': "Scanning gennemført",
   'scan.statusFailed': "Scanning mislykkedes",
   'scan.statusStopped': "Scanning stoppet",
+  'scan.archiveInterrupted': "Scanning afbrudt",
   'scan.errBannerTitle': "Scanning mislykkedes",
   'scan.errRetry': "Prøv scanning igen",
   'scan.runAll': "Scanner alle kilder…",

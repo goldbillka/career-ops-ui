@@ -536,6 +536,7 @@ window.__I18N_DICT_VI = {
   'scan.statusDone': "Quét hoàn tất",
   'scan.statusFailed': "Quét thất bại",
   'scan.statusStopped': "Đã dừng quét",
+  'scan.archiveInterrupted': "Quét bị gián đoạn",
   'scan.errBannerTitle': "Quét thất bại",
   'scan.errRetry': "Quét lại",
   'scan.runAll': "Đang quét mọi nguồn…",

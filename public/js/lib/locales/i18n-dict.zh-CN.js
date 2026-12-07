@@ -542,6 +542,7 @@ window.__I18N_DICT_ZH_CN = {
   'scan.statusDone': "扫描完成",
   'scan.statusFailed': "扫描失败",
   'scan.statusStopped': "扫描已停止",
+  'scan.archiveInterrupted': "扫描已中断",
   'scan.errBannerTitle': "扫描失败",
   'scan.errRetry': "重试扫描",
   'scan.runAll': "正在搜索所有来源…",

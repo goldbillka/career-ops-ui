@@ -4,13 +4,14 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync, rmSync, renameSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const root = mkdtempSync(join(tmpdir(), 'scan-archive-'));
-process.env.CAREER_OPS_ROOT = root;
-const { startScanRun, readScanRuns, MAX_RUNS, MAX_EVENTS } = await import('../server/lib/scan-run-archive.mjs');
-const { createApp } = await import('../server/index.mjs');
-const { __scanRunners } = await import('../server/lib/routes/scan.mjs');
+let root, startScanRun, readScanRuns, MAX_RUNS, MAX_EVENTS, __scanRunners;
 let server, base, realEn;
 before(async () => {
+  root = mkdtempSync(join(tmpdir(), 'scan-archive-'));
+  process.env.CAREER_OPS_ROOT = root;
+  ({ startScanRun, readScanRuns, MAX_RUNS, MAX_EVENTS } = await import('../server/lib/scan-run-archive.mjs'));
+  const { createApp } = await import('../server/index.mjs');
+  ({ __scanRunners } = await import('../server/lib/routes/scan.mjs'));
   realEn = __scanRunners.en;
   server = createApp().listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
@@ -92,6 +93,44 @@ test('retains at most 20 runs and 128 events, sanitizes corrupt/forged disk fiel
   poisoned.source = 'secret';
   writeFileSync(path, JSON.stringify(poisoned));
   assert.equal(JSON.stringify(readScanRuns()).includes('secret'), false);
+});
+
+test('both phase terminal counts survive a full archive', () => {
+  const run = startScanRun('both', true);
+  run.record('start', { script: 'en-scanner' });
+  run.record('progress', { done: 1, total: 0 });
+  for (let n = 0; n < MAX_EVENTS; n++) run.record('start', { script: 'en-scanner' });
+  run.record('done', { counts: { raw: 3 }, final: false });
+  run.record('start', { script: 'ru-scanner' });
+  run.record('progress', { done: 1, total: 0 });
+  run.record('done', { counts: { raw: 5 }, final: true });
+  run.finish('done');
+  const events = readScanRuns()[0].events;
+  assert.equal(events.length, MAX_EVENTS);
+  assert.deepEqual(events.filter((e) => e.type === 'done').map((e) => e.raw), [3, 5]);
+});
+
+test('progress sampling restarts for the regional phase and unknown totals', () => {
+  const run = startScanRun('both', true);
+  run.record('start', { script: 'en-scanner' });
+  run.record('progress', { done: 1, total: 0 });
+  run.record('progress', { done: 2, total: 0 });
+  run.record('start', { script: 'ru-scanner' });
+  run.record('progress', { done: 1, total: 0 });
+  run.finish('done');
+  assert.deepEqual(readScanRuns()[0].events.filter((e) => e.type === 'progress').map((e) => e.done), [1, 2, 1]);
+});
+
+test('a backward clock jump does not evict the new run', () => {
+  const now = Date.now;
+  const oldIds = new Set(readScanRuns().map((r) => r.id));
+  try {
+    Date.now = () => now() - 60_000;
+    const run = startScanRun('ats', true);
+    run.finish('done');
+    assert.equal(readScanRuns().length, MAX_RUNS);
+    assert.equal(oldIds.has(readScanRuns()[0].id), false);
+  } finally { Date.now = now; }
 });
 
 test('archive write failure is fail-open for the scan and read returns no records', () => {
