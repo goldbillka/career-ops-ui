@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { hostnameOf } from './request-guard.mjs';
+import { isLoopbackHost } from './security.mjs';
 
 // Browser HTTP Basic works for the SPA's native EventSource as well as fetch;
 // API clients may use Bearer. No credential is ever carried in a URL or asset.
@@ -8,13 +9,45 @@ const BASIC_USER = 'career-ops';
 const MIN_TOKEN_LENGTH = 32;
 const MAX_AUTH_HEADER = 4096;
 
-function validToken(token) {
+export function validToken(token) {
   return typeof token === 'string' && token.length >= MIN_TOKEN_LENGTH
     && token.length <= 2048 && /^[\x21-\x7e]+$/.test(token);
 }
 
-function loopback(host) {
-  return host === '127.0.0.1' || host === '::1' || host === 'localhost';
+// An empty WEB_UI_AUTH_TOKEN (a blank line in .env) means unset, not opt-in.
+function normalizeToken(token) {
+  return typeof token === 'string' && token.trim() === '' ? undefined : token;
+}
+
+/**
+ * Why this configuration cannot serve, or null when it can. A non-loopback bind
+ * needs a valid token; a token that is set must be valid wherever it is set.
+ * @returns {null | { fatal: boolean, message: string }}
+ */
+export function authConfigProblem({ bindHost = '127.0.0.1', token } = {}) {
+  const t = normalizeToken(token);
+  if (t !== undefined && !validToken(t)) {
+    return { fatal: !isLoopbackHost(bindHost),
+      message: 'WEB_UI_AUTH_TOKEN is set but invalid: it needs 32-2048 printable ASCII characters (e.g. `openssl rand -hex 32`). Every request will get 503 until it is fixed.' };
+  }
+  if (t === undefined && !isLoopbackHost(bindHost)) {
+    return { fatal: true,
+      message: `HOST=${bindHost} is not loopback, so WEB_UI_AUTH_TOKEN is required (see docs/AUTH-DEPLOYMENT.md). Every request would get 503.` };
+  }
+  return null;
+}
+
+const PRIVATE_CACHE = 'private, no-store';
+
+// Once a response is gated, no later middleware may weaken its caching: a
+// shared cache must never store a page or API body that sat behind the gate.
+function pinPrivateCache(res) {
+  const setHeader = res.setHeader;
+  res.setHeader = function pinned(name, value) {
+    if (String(name).toLowerCase() === 'cache-control') value = PRIVATE_CACHE;
+    return setHeader.call(this, name, value);
+  };
+  res.setHeader('Cache-Control', PRIVATE_CACHE);
 }
 
 function submittedToken(header) {
@@ -30,29 +63,30 @@ function submittedToken(header) {
   return text.slice(BASIC_USER.length + 1);
 }
 
-export function authGate({ bindHost = '127.0.0.1', token } = {}) {
+export function authGate({ bindHost = '127.0.0.1', token: rawToken } = {}) {
+  const token = normalizeToken(rawToken);
   // Snapshot configuration at app creation: a later /api/config edit cannot
   // turn off the gate on an already listening non-loopback socket.
   const configured = validToken(token);
   const expected = configured ? createHash('sha256').update(token).digest() : null;
-  const declaredExposed = !loopback(bindHost);
+  const declaredExposed = !isLoopbackHost(bindHost);
   return function requireAuth(req, res, next) {
     // A TLS proxy may connect to the loopback socket while forwarding a
     // public Host. Treat that as exposed too; do not infer trust solely from
     // the socket address. The Host allowlist runs before this middleware.
-    const exposed = declaredExposed || !loopback(req.socket.localAddress)
-      || !loopback(hostnameOf(req.headers.host));
+    const exposed = declaredExposed || !isLoopbackHost(req.socket.localAddress)
+      || !isLoopbackHost(hostnameOf(req.headers.host));
     const protectedApp = exposed || token !== undefined;
     if (!protectedApp) return next();
-    res.setHeader('Cache-Control', 'private, no-store');
+    pinPrivateCache(res);
     // Public liveness only. /api/health contains user-specific diagnostics.
-    if ((req.method === 'GET' || req.method === 'HEAD') && req.path.toLowerCase() === '/api/ping') return next();
+    // Express routing is non-strict, so /api/ping/ reaches the same handler.
+    if ((req.method === 'GET' || req.method === 'HEAD') && /^\/api\/ping\/?$/i.test(req.path)) return next();
     if (!configured) return res.status(503).json({ error: 'authentication not configured' });
     const supplied = submittedToken(req.headers.authorization);
     if (supplied !== null) {
       const digest = createHash('sha256').update(supplied).digest();
       if (timingSafeEqual(digest, expected)) {
-        res.locals.authProtected = true;
         return next();
       }
     }

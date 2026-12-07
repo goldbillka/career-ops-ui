@@ -33,8 +33,22 @@ export function isPubliclyExposed() {
   // off while the socket is still listening on 0.0.0.0. The env is only the
   // fallback before listen() — and in tests that never bind.
   const host = String(boundHost ?? process.env.HOST ?? '127.0.0.1').trim() || '127.0.0.1';
-  if (host === '127.0.0.1' || host === '::1' || host === 'localhost') return false;
-  return true;
+  return !isLoopbackHost(host);
+}
+
+/**
+ * True for a loopback host name or address in any spelling a bind host, a
+ * socket address or a Host header can carry: `localhost`, 127.0.0.0/8, `::1`,
+ * the IPv4-mapped `::ffff:127.x.y.z`, bracketed IPv6, any letter case.
+ * The single loopback predicate — the auth gate and isPubliclyExposed share it.
+ * @param {unknown} host
+ */
+export function isLoopbackHost(host) {
+  let h = String(host ?? '').trim().toLowerCase();
+  if (h.startsWith('[') && h.endsWith(']')) h = h.slice(1, -1);
+  if (h.startsWith('::ffff:')) h = h.slice(7);
+  if (h === 'localhost' || h === '::1') return true;
+  return /^127(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(h);
 }
 
 /**

@@ -66,7 +66,7 @@ import { registerGeocodeRoutes } from './lib/routes/geocode.mjs';
 import { registerMapRoutes, tileConfig } from './lib/routes/map.mjs';
 import { listen } from './lib/http-timeouts.mjs';
 import { requestGuard } from './lib/request-guard.mjs';
-import { authGate } from './lib/auth-gate.mjs';
+import { authGate, authConfigProblem } from './lib/auth-gate.mjs';
 import { installAsyncRouteSafety } from './lib/async-safety.mjs';
 import { createRequire } from 'node:module';
 
@@ -345,9 +345,7 @@ export function bundleCompressionMiddleware({ publicDir }) {
     const etag = bundleETag(hash);
     res.setHeader('Vary', 'Accept-Encoding');
     res.setHeader('ETag', etag);
-    if (res.locals.authProtected) {
-      res.setHeader('Cache-Control', 'private, no-store');
-    } else if (presented === null) {
+    if (presented === null) {
       res.setHeader('Cache-Control', BUNDLE_CACHE_CONTROL);
     } else if (presented === hash) {
       res.setHeader('Cache-Control', BUNDLE_CACHE_CONTROL_IMMUTABLE);
@@ -507,10 +505,6 @@ export function createApp() {
   app.use('/vendor/leaflet', express.static(LEAFLET_DIST));
   app.use(express.static(PUBLIC_DIR, {
     setHeaders: (res, filePath) => {
-      if (res.locals.authProtected) {
-        res.setHeader('Cache-Control', 'private, no-store');
-        return;
-      }
       if (/\.(?:js|mjs|css|html)$/i.test(filePath)) {
         res.setHeader('Cache-Control', 'no-store');
       }
@@ -667,6 +661,11 @@ const isMain = fileURLToPath(import.meta.url) === resolve(process.argv[1] || '')
 if (isMain) {
   const port = parseInt(process.env.PORT || '4317', 10);
   const host = process.env.HOST || '127.0.0.1';
+  const authProblem = authConfigProblem({ bindHost: host, token: process.env.WEB_UI_AUTH_TOKEN });
+  if (authProblem) {
+    console.error(`  ✖ ${authProblem.message}`);
+    if (authProblem.fatal) process.exit(1);
+  }
   const app = createApp();
   listen(app, port, host, () => {
     console.log('');

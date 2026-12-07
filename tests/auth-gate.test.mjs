@@ -155,3 +155,48 @@ test('authorized write reaches the fixture while rejected cross-site write does 
     assert.equal(readFileSync(resolve(fixture, 'cv.md'), 'utf8'), '# Updated private CV\n');
   });
 });
+
+test('an empty token on loopback means unset, so the local UI stays open', async () => {
+  for (const token of ['', '   ']) {
+    await withApp('127.0.0.1', token, async (get) => {
+      assert.equal((await get('/')).status, 200);
+      assert.match(await (await get('/api/cv')).text(), /private cv/i);
+    });
+  }
+});
+
+test('loopback spellings are recognised as loopback by the shared predicate', async () => {
+  const { isLoopbackHost } = await import('../server/lib/security.mjs');
+  for (const host of ['127.0.0.1', ' 127.0.0.1 ', 'LOCALHOST', 'localhost', '::1', '[::1]', '127.0.0.2', '::ffff:127.0.0.1']) {
+    assert.equal(isLoopbackHost(host), true, host);
+  }
+  for (const host of ['0.0.0.0', '192.0.2.10', '', '::', '127.0.0.256', 'localhost.example', '128.0.0.1']) {
+    assert.equal(isLoopbackHost(host), false, host);
+  }
+  await withApp('LOCALHOST', undefined, async (get) => {
+    assert.equal((await get('/api/cv')).status, 200);
+  });
+});
+
+test('authConfigProblem names the misconfiguration startup refuses or warns about', async () => {
+  const { authConfigProblem } = await import('../server/lib/auth-gate.mjs');
+  assert.equal(authConfigProblem({ bindHost: '127.0.0.1' }), null);
+  assert.equal(authConfigProblem({ bindHost: '127.0.0.1', token: '' }), null);
+  assert.equal(authConfigProblem({ bindHost: '0.0.0.0', token: TOKEN }), null);
+  assert.equal(authConfigProblem({ bindHost: '0.0.0.0' }).fatal, true);
+  assert.equal(authConfigProblem({ bindHost: '0.0.0.0', token: 'too-short' }).fatal, true);
+  const loopbackBad = authConfigProblem({ bindHost: '127.0.0.1', token: 'changeme' });
+  assert.equal(loopbackBad.fatal, false);
+  assert.doesNotMatch(loopbackBad.message, /changeme/);
+});
+
+test('/api/ping/ stays public and authenticated pages keep private, no-store', async () => {
+  await withApp('0.0.0.0', TOKEN, async (get) => {
+    assert.equal((await get('/api/ping/')).status, 200);
+    for (const path of ['/', '/arbitrary-route', '/js/api.js', '/api/cv']) {
+      const res = await get(path, { headers: bearer() });
+      assert.equal(res.status, 200, path);
+      assert.equal(res.headers.get('cache-control'), 'private, no-store', path);
+    }
+  });
+});
