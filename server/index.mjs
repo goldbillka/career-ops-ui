@@ -66,6 +66,7 @@ import { registerGeocodeRoutes } from './lib/routes/geocode.mjs';
 import { registerMapRoutes, tileConfig } from './lib/routes/map.mjs';
 import { listen } from './lib/http-timeouts.mjs';
 import { requestGuard } from './lib/request-guard.mjs';
+import { authGate, authConfigProblem } from './lib/auth-gate.mjs';
 import { installAsyncRouteSafety } from './lib/async-safety.mjs';
 import { createRequire } from 'node:module';
 
@@ -421,11 +422,9 @@ export function createApp() {
   if (process.env.TRUST_PROXY) {
     app.set('trust proxy', Number.parseInt(process.env.TRUST_PROXY, 10) || 1);
   }
-  // First middleware: Host allowlist (DNS rebinding) + same-origin check (CSRF)
-  // — the loopback bind is the only access control this server has (request-guard.mjs).
+  // Host allowlist (DNS rebinding) + same-origin check (CSRF) also protects
+  // authenticated browser requests; do not move it behind the auth gate.
   app.use(requestGuard({ bindHost: process.env.HOST, allowedHosts: process.env.ALLOWED_HOSTS }));
-  app.use(express.json({ limit: '5mb' }));
-  app.use(express.text({ limit: '5mb', type: ['text/plain', 'text/markdown'] }));
 
   // ──────────────── Security headers ────────────────
   // NEW-1 (v1.58.4) — CSP is now unconditional. Previously it was layered on
@@ -471,6 +470,13 @@ export function createApp() {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
     next();
   });
+
+  // Gate the entire application before body parsing, static assets or routes.
+  // Browser Basic credentials also cover native EventSource GETs; API clients
+  // can use a Bearer header. Only the non-sensitive /api/ping stays public.
+  app.use(authGate({ bindHost: process.env.HOST || '127.0.0.1', token: process.env.WEB_UI_AUTH_TOKEN }));
+  app.use(express.json({ limit: '5mb' }));
+  app.use(express.text({ limit: '5mb', type: ['text/plain', 'text/markdown'] }));
 
   // Activity log — records every state-changing request so the UI can show
   // a history page. Must come BEFORE express.static so the same middleware
@@ -655,6 +661,11 @@ const isMain = fileURLToPath(import.meta.url) === resolve(process.argv[1] || '')
 if (isMain) {
   const port = parseInt(process.env.PORT || '4317', 10);
   const host = process.env.HOST || '127.0.0.1';
+  const authProblem = authConfigProblem({ bindHost: host, token: process.env.WEB_UI_AUTH_TOKEN });
+  if (authProblem) {
+    console.error(`  ✖ ${authProblem.message}`);
+    if (authProblem.fatal) process.exit(1);
+  }
   const app = createApp();
   listen(app, port, host, () => {
     console.log('');
