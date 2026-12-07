@@ -189,7 +189,7 @@ export function registerScanRoutes(app) {
       await driveOne({ send, runner: __scanRunners.en, label: 'en-scanner', query: req.query, signal });
     } else if (source === 'regional') {
       await driveOne({ send, runner: __scanRunners.ru, label: 'ru-scanner', query: req.query, signal });
-    } else if (source === 'both' || source === '') {
+    } else if (source === 'both') {
       // v1.29.2 — first phase's `done` carries `final: false` so the SSE
       // client keeps the EventSource open for the regional phase.
       const a = await driveOne({ send, runner: __scanRunners.en, label: 'en-scanner', query: req.query, signal, final: false });
