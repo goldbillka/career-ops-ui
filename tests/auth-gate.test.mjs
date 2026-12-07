@@ -170,7 +170,7 @@ test('loopback spellings are recognised as loopback by the shared predicate', as
   for (const host of ['127.0.0.1', ' 127.0.0.1 ', 'LOCALHOST', 'localhost', '::1', '[::1]', '127.0.0.2', '::ffff:127.0.0.1']) {
     assert.equal(isLoopbackHost(host), true, host);
   }
-  for (const host of ['0.0.0.0', '192.0.2.10', '', '::', '127.0.0.256', 'localhost.example', '128.0.0.1']) {
+  for (const host of ['0.0.0.0', '192.0.2.10', '', '::', '127.0.0.256', 'localhost.example', '128.0.0.1', '::ffff:localhost', '127.0.0.01']) {
     assert.equal(isLoopbackHost(host), false, host);
   }
   await withApp('LOCALHOST', undefined, async (get) => {
@@ -188,6 +188,25 @@ test('authConfigProblem names the misconfiguration startup refuses or warns abou
   const loopbackBad = authConfigProblem({ bindHost: '127.0.0.1', token: 'changeme' });
   assert.equal(loopbackBad.fatal, false);
   assert.doesNotMatch(loopbackBad.message, /changeme/);
+  assert.match(authConfigProblem({ bindHost: '0.0.0.0' }).message, /Refusing to start/);
+});
+
+test('a gated stream keeps private, no-store although its route sets no-cache in writeHead', async () => {
+  const { default: express } = await import('express');
+  const { authGate } = await import('../server/lib/auth-gate.mjs');
+  const app = express();
+  app.use(authGate({ bindHost: '0.0.0.0', token: TOKEN }));
+  app.get('/api/stream/probe', (_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
+    res.end('data: ok\n\n');
+  });
+  const server = await new Promise((done) => { const s = app.listen(0, '127.0.0.1', () => done(s)); });
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/stream/probe`, { headers: bearer() });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('cache-control'), 'private, no-store');
+    assert.equal(await res.text(), 'data: ok\n\n');
+  } finally { await new Promise((done) => server.close(done)); }
 });
 
 test('/api/ping/ stays public and authenticated pages keep private, no-store', async () => {

@@ -46,9 +46,9 @@ export function isPubliclyExposed() {
 export function isLoopbackHost(host) {
   let h = String(host ?? '').trim().toLowerCase();
   if (h.startsWith('[') && h.endsWith(']')) h = h.slice(1, -1);
-  if (h.startsWith('::ffff:')) h = h.slice(7);
   if (h === 'localhost' || h === '::1') return true;
-  return /^127(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(h);
+  if (h.startsWith('::ffff:')) h = h.slice(7);
+  return /^127(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(h);
 }
 
 /**

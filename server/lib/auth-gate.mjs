@@ -28,11 +28,11 @@ export function authConfigProblem({ bindHost = '127.0.0.1', token } = {}) {
   const t = normalizeToken(token);
   if (t !== undefined && !validToken(t)) {
     return { fatal: !isLoopbackHost(bindHost),
-      message: 'WEB_UI_AUTH_TOKEN is set but invalid: it needs 32-2048 printable ASCII characters (e.g. `openssl rand -hex 32`). Every request will get 503 until it is fixed.' };
+      message: 'WEB_UI_AUTH_TOKEN is set but invalid: it needs 32-2048 printable ASCII characters (e.g. `openssl rand -hex 32`). ' };
   }
   if (t === undefined && !isLoopbackHost(bindHost)) {
     return { fatal: true,
-      message: `HOST=${bindHost} is not loopback, so WEB_UI_AUTH_TOKEN is required (see docs/AUTH-DEPLOYMENT.md). Every request would get 503.` };
+      message: `HOST=${bindHost} is not loopback, so WEB_UI_AUTH_TOKEN is required (see docs/AUTH-DEPLOYMENT.md). Refusing to start.` };
   }
   return null;
 }
@@ -46,6 +46,17 @@ function pinPrivateCache(res) {
   res.setHeader = function pinned(name, value) {
     if (String(name).toLowerCase() === 'cache-control') value = PRIVATE_CACHE;
     return setHeader.call(this, name, value);
+  };
+  // SSE routes pass Cache-Control straight to writeHead, which skips setHeader.
+  const writeHead = res.writeHead;
+  res.writeHead = function pinnedHead(...args) {
+    const headers = args.find((a, i) => i > 0 && a && typeof a === 'object' && !Array.isArray(a));
+    if (headers) {
+      for (const key of Object.keys(headers)) {
+        if (key.toLowerCase() === 'cache-control') headers[key] = PRIVATE_CACHE;
+      }
+    }
+    return writeHead.apply(this, args);
   };
   res.setHeader('Cache-Control', PRIVATE_CACHE);
 }
