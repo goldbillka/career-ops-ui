@@ -50,10 +50,11 @@ export function startScanRun(source, dryRun) {
     mkdirSync(DIR, { recursive: true, mode: 0o700 });
     // A clock correction must not make this new run the first rotation victim.
     const latest = files()[0];
-    const stamp = Math.max(Date.now(), latest ? Number(latest.slice(0, 13)) + 1 : 0);
+    const prior = latest ? Number(latest.slice(0, 13)) : 0;
+    const stamp = Math.max(Date.now(), prior < 9_999_999_999_999 ? prior + 1 : 0);
     file = `${stamp}-${id}.json`;
     save(file, run);
-    for (const old of files().slice(MAX_RUNS)) rmSync(join(DIR, old), { force: true });
+    for (const old of files().filter((f) => f !== file).slice(MAX_RUNS - 1)) rmSync(join(DIR, old), { force: true });
   } catch { return { record() {}, finish() {} }; } // never break live SSE
   liveRuns.add(id);
   let lastProgress = -1;
@@ -63,7 +64,7 @@ export function startScanRun(source, dryRun) {
       if (!event) return;
       if (type === 'start') lastProgress = -1; // each phase has its own progress
       if (type === 'progress') {
-        const bucket = event.total ? Math.floor(event.done * 10 / event.total) : event.done;
+        const bucket = event.total ? Math.floor(event.done * 10 / event.total) : Math.floor(event.done / 10);
         if (bucket === lastProgress) return;
         lastProgress = bucket;
       }

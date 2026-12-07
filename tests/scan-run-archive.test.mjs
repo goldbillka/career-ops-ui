@@ -114,16 +114,18 @@ test('progress sampling restarts for the regional phase and unknown totals', () 
   const run = startScanRun('both', true);
   run.record('start', { script: 'en-scanner' });
   run.record('progress', { done: 1, total: 0 });
-  run.record('progress', { done: 2, total: 0 });
+  run.record('progress', { done: 11, total: 0 });
   run.record('start', { script: 'ru-scanner' });
   run.record('progress', { done: 1, total: 0 });
   run.finish('done');
-  assert.deepEqual(readScanRuns()[0].events.filter((e) => e.type === 'progress').map((e) => e.done), [1, 2, 1]);
+  assert.deepEqual(readScanRuns()[0].events.filter((e) => e.type === 'progress').map((e) => e.done), [1, 11, 1]);
 });
 
 test('a backward clock jump does not evict the new run', () => {
   const now = Date.now;
+  for (let n = 0; n < MAX_RUNS; n++) startScanRun('ats', true).finish('done');
   const oldIds = new Set(readScanRuns().map((r) => r.id));
+  assert.equal(oldIds.size, MAX_RUNS);
   try {
     Date.now = () => now() - 60_000;
     const run = startScanRun('ats', true);
@@ -131,6 +133,18 @@ test('a backward clock jump does not evict the new run', () => {
     assert.equal(readScanRuns().length, MAX_RUNS);
     assert.equal(oldIds.has(readScanRuns()[0].id), false);
   } finally { Date.now = now; }
+});
+
+test('an extreme future timestamp cannot make new runs invisible or unbounded', () => {
+  const dir = join(root, 'data', 'scan-runs');
+  const name = '9999999999999-00000000-0000-4000-8000-000000000000.json';
+  writeFileSync(join(dir, name), JSON.stringify({ status: 'done', events: [] }));
+  try {
+    const run = startScanRun('ats', true);
+    run.finish('done');
+    assert.equal(readdirSync(dir).length, MAX_RUNS);
+    assert.equal(readScanRuns().length, MAX_RUNS);
+  } finally { rmSync(join(dir, name), { force: true }); }
 });
 
 test('archive write failure is fail-open for the scan and read returns no records', () => {
